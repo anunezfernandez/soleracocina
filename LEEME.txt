@@ -1,0 +1,29 @@
+SOLERA · Cocina con sol
+=======================
+
+Cómo abrirla
+  Doble clic en index.html. No necesita servidor, instalación ni cuenta.
+
+Estructura
+  index.html          Estructura de la página
+  css/base.css        Paleta, tipografía y temas día/noche
+  css/layout.css      Cabecera, hero, secciones y pie
+  css/components.css  Botones, tarjetas, fichas, filtros, listas
+  css/motion.css      Intro, animaciones de scroll y keyframes
+  data/*.js           Recetas, técnicas e ingredientes (editables)
+  js/store.js         Persistencia local y utilidades
+  js/fx.js            Efectos: parallax, botones magnéticos, cursor, contadores
+  js/views.js         Pantallas de la app
+  js/app.js           Arranque y navegación
+
+Datos
+  Se guardan en el almacenamiento local del navegador y se conservan al
+  apagar el equipo. Abre siempre la app desde la misma carpeta y con el
+  mismo navegador. Si mueves la carpeta o cambias de navegador, exporta
+  antes una copia desde Ajustes (⚙️) e impórtala después.
+  Borrar los datos de navegación del navegador también borra los de Solera.
+
+Añadir recetas
+  Edita data/recipes.js copiando el formato de cualquier receta.
+  Los ingredientes deben existir en data/ingredients.js.
+  Un paso con "texto|10" muestra un temporizador de 10 minutos.

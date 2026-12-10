@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solera · Cocina con sol</title>
+  <meta name="description" content="Solera: recetario personal con despensa, técnicas, laboratorio de ingredientes y lista de la compra. Funciona sin servidor y guarda tus datos en tu equipo.">
+  <meta name="theme-color" content="#FBF5EA">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='16' fill='%23E2A13A'/%3E%3Cg stroke='%23A43B26' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M32 4v8M32 52v8M4 32h8M52 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6'/%3E%3C/g%3E%3C/svg%3E">
+  <!-- Tipografías: si no hay conexión, se usan las del sistema -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,400..700,0..100,0..1;1,9..144,400..700,0..100,0..1&family=Outfit:wght@300..700&display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+
+  <!-- Intro: amanecer sobre el olivar -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="i-sun"></div>
+    <div class="i-hills">
+      <svg viewBox="0 0 1440 400" preserveAspectRatio="none">
+        <path fill="#8C9C4A" d="M0 180 C 200 90 360 140 560 170 S 900 60 1120 130 S 1360 190 1440 120 V400 H0Z"/>
+        <path fill="#56662A" d="M0 260 C 240 200 420 250 680 230 S 1040 170 1240 220 S 1400 250 1440 240 V400 H0Z"/>
+        <path fill="#2E3A12" d="M0 330 C 300 290 520 340 800 320 S 1200 280 1440 310 V400 H0Z"/>
+      </svg>
+    </div>
+    <div class="i-title">
+      <h1><span style="--i:0">S</span><span style="--i:1">o</span><span style="--i:2">l</span><span style="--i:3">e</span><span style="--i:4">r</span><span style="--i:5">a</span></h1>
+      <p>Cocina con sol</p>
+    </div>
+    <button class="i-skip" type="button" tabindex="-1">Saltar intro</button>
+  </div>
+
+  <div class="sky" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="#/inicio" aria-label="Solera, inicio">
+        <svg class="brand-sun" viewBox="0 0 64 64" aria-hidden="true">
+          <g class="rays" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"><path d="M32 3v8M32 53v8M3 32h8M53 32h8M11.5 11.5l5.7 5.7M46.8 46.8l5.7 5.7M11.5 52.5l5.7-5.7M46.8 17.2l5.7-5.7"/></g>
+          <circle cx="32" cy="32" r="15" fill="var(--sun)"/>
+        </svg>
+        <span>Solera<small>Cocina con sol</small></span>
+      </a>
+      <nav class="nav" aria-label="Principal">
+        <span class="nav-pill" aria-hidden="true"></span>
+        <a href="#/inicio" data-route="inicio">Inicio</a>
+        <a href="#/recetas" data-route="recetas">Recetas</a>
+        <a href="#/tecnicas" data-route="tecnicas">Técnicas</a>
+        <a href="#/ingredientes" data-route="ingredientes">Laboratorio</a>
+        <a href="#/cocina" data-route="cocina">Mi cocina</a>
+        <a href="#/compra" data-route="compra">Compra<span class="badge" id="listBadge" aria-label="productos en la lista"></span></a>
+      </nav>
+      <div class="top-actions">
+        <a class="icon-btn" href="#/datos" aria-label="Datos y ajustes" title="Datos y ajustes">⚙️</a>
+        <button class="icon-btn" type="button" id="themeBtn" aria-label="Cambiar tema">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div>
+        <h2>Solera</h2>
+        <p>Recetas de todo el mundo, cocinadas desde el sur.</p>
+        <small>© <span id="year"></span> · Funciona sin conexión y sin cuenta. Tus datos se quedan en tu equipo.</small>
+      </div>
+      <nav aria-label="Pie" class="row"><a href="#/recetas">Recetas</a><a href="#/tecnicas">Técnicas</a><a href="#/ingredientes">Laboratorio</a><a href="#/datos">Datos y copia de seguridad</a></nav>
+    </div>
+  </footer>
+
+  <dialog id="recipeDialog" class="sheet"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="cursor-sun" aria-hidden="true"></div>
+
+  <script src="data/ingredients.js"></script>
+  <script src="data/techniques.js"></script>
+  <script src="data/recipes.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

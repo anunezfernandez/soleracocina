@@ -1,0 +1,121 @@
+/* ==========================================================
+   Solera · Base: paleta, tipografía y reset
+   Paleta inspirada en Andalucía:
+   cal (fachadas encaladas) · albero (plazas y paseos) · almagra (zócalos rojos)
+   azulejo (cerámica de Triana) · aceituna (olivar) · naranja amarga (Sevilla)
+   ========================================================== */
+
+:root {
+  --cal: #FBF5EA;
+  --cal-2: #F4E9D6;
+  --cal-3: #EADBC2;
+  --albero: #E2A13A;
+  --albero-2: #F3C66E;
+  --naranja: #E9702A;
+  --almagra: #A43B26;
+  --almagra-2: #C8553B;
+  --azulejo: #1C4C88;
+  --azulejo-2: #3D7BC4;
+  --aceituna: #56662A;
+  --aceituna-2: #8C9C4A;
+  --azahar: #FFF9EE;
+  --tinta: #2A1C13;
+  --tinta-2: #5C4636;
+
+  /* Roles */
+  --bg: var(--cal);
+  --bg-2: var(--cal-2);
+  --surface: #FFFDF8;
+  --surface-2: var(--cal-2);
+  --text: var(--tinta);
+  --text-2: var(--tinta-2);
+  --line: rgba(42, 28, 19, .14);
+  --accent: var(--almagra);
+  --accent-ink: #FFF7EC;
+  --sun: var(--albero);
+  --ok: var(--aceituna);
+  --focus: var(--azulejo-2);
+  --shadow: 0 1px 2px rgba(60, 30, 10, .06), 0 12px 32px -12px rgba(120, 60, 20, .28);
+  --shadow-lg: 0 30px 80px -30px rgba(120, 50, 10, .45);
+
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%231C4C88' stroke-width='1.4' opacity='.28'%3E%3Crect x='19' y='19' width='26' height='26'/%3E%3Crect x='19' y='19' width='26' height='26' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Cpath d='M0 0l9 9M64 0l-9 9M0 64l9-9M64 64l-9-9'/%3E%3C/g%3E%3C/svg%3E");
+
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-body: 'Outfit', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+
+  --r-sm: 12px;
+  --r-md: 22px;
+  --r-lg: 36px;
+  --blob: 62% 38% 46% 54% / 55% 45% 55% 45%;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --header-h: 76px;
+  --wrap: min(1220px, 100% - 2.5rem);
+
+  color-scheme: light;
+}
+
+/* Noche andaluza */
+:root[data-theme="dark"] {
+  --bg: #16100C; --bg-2: #201711; --surface: #241A13; --surface-2: #2E2219;
+  --text: #F7EBDA; --text-2: #CDB8A0; --line: rgba(247, 235, 218, .14);
+  --accent: #E77A55; --accent-ink: #1B110B; --sun: #F3B54A; --ok: #A9BB62;
+  --azulejo: #7FAEE8; --focus: #9CC3F5;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 14px 36px -14px rgba(0,0,0,.7);
+  --shadow-lg: 0 30px 80px -30px rgba(0,0,0,.9);
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%237FAEE8' stroke-width='1.4' opacity='.16'%3E%3Crect x='19' y='19' width='26' height='26'/%3E%3Crect x='19' y='19' width='26' height='26' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Cpath d='M0 0l9 9M64 0l-9 9M0 64l9-9M64 64l-9-9'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --bg: #16100C; --bg-2: #201711; --surface: #241A13; --surface-2: #2E2219;
+    --text: #F7EBDA; --text-2: #CDB8A0; --line: rgba(247, 235, 218, .14);
+    --accent: #E77A55; --accent-ink: #1B110B; --sun: #F3B54A; --ok: #A9BB62;
+    --azulejo: #7FAEE8; --focus: #9CC3F5;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 14px 36px -14px rgba(0,0,0,.7);
+    --shadow-lg: 0 30px 80px -30px rgba(0,0,0,.9);
+    --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%237FAEE8' stroke-width='1.4' opacity='.16'%3E%3Crect x='19' y='19' width='26' height='26'/%3E%3Crect x='19' y='19' width='26' height='26' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Cpath d='M0 0l9 9M64 0l-9 9M0 64l9-9M64 64l-9-9'/%3E%3C/g%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 16px); }
+body {
+  margin: 0; min-height: 100vh;
+  font: 400 1.0625rem/1.6 var(--font-body);
+  color: var(--text); background: var(--bg);
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  transition: background-color .5s var(--ease-out), color .5s var(--ease-out);
+}
+body.locked { overflow: hidden; }
+
+/* Grano sutil para dar textura de cal */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: .5; mix-blend-mode: multiply;
+  background-image: radial-gradient(rgba(120, 70, 30, .06) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+:root[data-theme="dark"] body::before { mix-blend-mode: screen; opacity: .25; }
+
+h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; line-height: 1.05; margin: 0 0 .5em; letter-spacing: -.02em; font-variation-settings: "SOFT" 100, "WONK" 1; }
+h1 { font-size: clamp(2.8rem, 8vw, 7.2rem); }
+h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); }
+h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
+p { margin: 0 0 1em; }
+em, .serif-i { font-family: var(--font-display); font-style: italic; font-weight: 500; }
+a { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+ul, ol { padding: 0; margin: 0; list-style: none; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 10px; }
+::selection { background: var(--albero-2); color: var(--tinta); }
+
+.skip { position: absolute; left: 1rem; top: -100px; z-index: 1000; background: var(--accent); color: var(--accent-ink); padding: .7rem 1rem; border-radius: 999px; }
+.skip:focus { top: 1rem; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.eyebrow { font: 600 .78rem/1 var(--font-body); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); display: inline-flex; align-items: center; gap: .6em; }
+.eyebrow::before { content: ""; width: 26px; height: 2px; background: currentColor; border-radius: 2px; }
+.muted { color: var(--text-2); }
