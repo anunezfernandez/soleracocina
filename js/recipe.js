@@ -3,18 +3,19 @@
 
    Las recetas oficiales no se modifican. La ficha trabaja sobre una copia
    y registra las operaciones del usuario:
-     subs      sustituciones { idOriginal: idSustituto }
-     removed   ingredientes quitados (esenciales u opcionales)
-     added     ingredientes añadidos
-     qtyEdit   cantidades editadas a mano
-     stepEdit  pasos editados a mano · extraSteps pasos añadidos
-     diff      dificultad ajustada a mano (1 a 3)
+     subs          sustituciones { idOriginal: idSustituto }
+     removed       ingredientes quitados (esenciales u opcionales)
+     added         ingredientes añadidos
+     qtyEdit       cantidades editadas a mano
+     stepEdit      pasos editados a mano, por clave estable ('o3' = paso 3 original)
+     removedSteps  pasos originales quitados (se pueden recuperar)
+     extraSteps    pasos añadidos ({ k: 'x1', txt, min })
+     diff          dificultad ajustada a mano (1 a 3)
    La versión resultante se calcula siempre desde el original (derive), así
    que «volver al original» deshace un cambio sin afectar a los demás.
 
    Qué NO es una modificación: cambiar raciones y marcar o desmarcar un
-   ingrediente opcional. Quitar un opcional del todo SÍ lo es: desaparece
-   de la versión guardada. Todo lo demás convierte la receta en «Tu versión»,
+   ingrediente opcional. Todo lo demás convierte la receta en «Tu versión»,
    que se guarda en Mis creaciones al pulsar «Guardar» o «Añadir a la lista».
    ========================================================== */
 (function () {
@@ -64,7 +65,7 @@
   /* ---------- Estado de la ficha abierta ---------- */
   let ctx = null, timers = [];
   const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
-  const newOps = () => ({ subs: {}, removed: [], added: [], qtyEdit: {}, stepEdit: {}, extraSteps: [], diff: null });
+  const newOps = () => ({ subs: {}, removed: [], added: [], qtyEdit: {}, stepEdit: {}, removedSteps: [], extraSteps: [], diff: null });
 
   function fromRecipe(r) {
     return { name: r.name, serves: r.serves, prep: r.prep, cook: r.cook, rest: r.rest, diff: r.diff || 1, tools: [...r.tools], tech: [...r.tech],
@@ -75,6 +76,22 @@
       ings: v.ings.map(i => ({ id: i.id, qty: i.qty, unit: i.unit, opt: i.opt })), steps: v.steps.map(s => ({ txt: s.txt, min: s.min })) };
   }
   const curDiff = () => ctx.ops.diff ?? ctx.orig.diff;
+
+  /* Pasos con sustituciones y ediciones aplicadas, incluidos los quitados (marcados) */
+  function allSteps() {
+    const o = ctx.orig, ops = ctx.ops;
+    let steps = o.steps.map((s, i) => ({ ...s, key: 'o' + i, origMin: s.min }));
+    Object.entries(ops.subs).forEach(([from, to]) => {
+      const sub = Rel.subs(from).find(s => s.to === to);
+      steps = steps.map(s => {
+        const r = swapWords(s.txt, from, to);
+        const min = r.hit && s.min && !NO_SCALE.test(s.txt) ? Math.max(1, Math.round(s.min * sub.time)) : s.min;
+        return { ...s, txt: r.txt, min, adj: s.adj || r.hit };
+      });
+    });
+    ops.extraSteps.forEach(x => steps.push({ key: x.k, txt: x.txt, min: x.min, origMin: 0, extra: true }));
+    return steps.map(s => ({ ...(ops.stepEdit[s.key] ? { ...s, ...ops.stepEdit[s.key], edited: true } : s), gone: ops.removedSteps.includes(s.key) }));
+  }
 
   /* Versión actual = original + operaciones */
   function derive() {
@@ -94,26 +111,18 @@
     });
     ops.added.forEach(a => ings.push({ ...a, qty: ops.qtyEdit[a.id] ?? a.qty, added: true }));
 
-    let steps = o.steps.map(s => ({ ...s, origMin: s.min }));
-    Object.entries(ops.subs).forEach(([from, to]) => {
-      const sub = Rel.subs(from).find(s => s.to === to);
-      steps = steps.map(s => {
-        const r = swapWords(s.txt, from, to);
-        const min = r.hit && s.min && !NO_SCALE.test(s.txt) ? Math.max(1, Math.round(s.min * sub.time)) : s.min;
-        return { ...s, txt: r.txt, min, adj: s.adj || r.hit };
-      });
-    });
-    ops.extraSteps.forEach(x => steps.push({ txt: x.txt, min: x.min, origMin: 0, extra: true }));
-    steps = steps.map((s, i) => ops.stepEdit[i] ? { ...s, ...ops.stepEdit[i], edited: true } : s).filter(s => s.txt.trim());
-    const delta = steps.reduce((n, s) => n + (s.min - (s.origMin || 0)), 0);
+    const all = allSteps();
+    const steps = all.filter(s => !s.gone && s.txt.trim());
+    // Tiempo de cocción: suma de la diferencia de cada paso (un paso quitado resta su tiempo)
+    const delta = all.reduce((n, s) => n + ((s.gone || !s.txt.trim()) ? 0 : s.min) - (s.origMin || 0), 0);
     return { ings, steps, cook: Math.max(0, o.cook + delta) };
   }
 
   const isDirty = () => {
     const ops = ctx.ops;
     return Object.keys(ops.subs).length > 0 || ops.removed.length > 0 || ops.added.length > 0 || Object.keys(ops.qtyEdit).length > 0
-      || Object.keys(ops.stepEdit).length > 0 || ops.extraSteps.length > 0 || (ops.diff != null && ops.diff !== ctx.orig.diff)
-      || (ctx.creation && ctx.name !== ctx.orig.name);
+      || Object.keys(ops.stepEdit).length > 0 || ops.removedSteps.length > 0 || ops.extraSteps.length > 0
+      || (ops.diff != null && ops.diff !== ctx.orig.diff) || (ctx.creation && ctx.name !== ctx.orig.name);
   };
   const scale = () => ctx.serves / ctx.orig.serves;
 
@@ -132,7 +141,7 @@
   }
 
   function save() {
-    const v = buildVariant(); if (!v) { S.toast('No se ha podido guardar la versión'); return null; }
+    const v = buildVariant(); if (!v) { S.toast('No se ha podido guardar: la receta necesita al menos un ingrediente y un paso'); return null; }
     let isNew = false;
     Store.set(s => {
       if (!v.id || !s.creations.some(c => c.id === v.id)) { v.id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); isNew = true; }
@@ -264,12 +273,19 @@
 
   function stepsHTML(d) {
     if (ctx.edit) {
-      return `<ol class="steps rv-steps-edit">${d.steps.map((s, n) => `<li>
-        <label class="sr-only" for="st-${n}">Paso ${n + 1}</label><textarea id="st-${n}" class="input t-area" rows="2" data-r="steptxt" data-i="${n}">${esc(s.txt)}</textarea>
-        <span class="rv-min"><label for="sm-${n}">⏱</label><input id="sm-${n}" class="input" type="number" min="0" max="1440" step="1" data-r="stepmin" data-i="${n}" value="${s.min || ''}" placeholder="—"><small>min</small></span>
+      const gone = ctx.ops.removedSteps.length;
+      return `<ol class="steps rv-steps-edit">${d.steps.map((s, n) => `<li data-k="${s.key}">
+        <label class="sr-only" for="st-${s.key}">Paso ${n + 1}</label><textarea id="st-${s.key}" class="input t-area" rows="2" data-r="steptxt" data-k="${s.key}">${esc(s.txt)}</textarea>
+        <div class="rv-stepctl">
+          <span class="rv-min"><label for="sm-${s.key}">⏱</label><input id="sm-${s.key}" class="input" type="number" min="0" max="1440" step="1" data-r="stepmin" data-k="${s.key}" value="${s.min || ''}" placeholder="—"><small>min</small></span>
+          <button type="button" class="rv-swap rv-del" data-r="delstep" data-k="${s.key}" aria-label="Quitar el paso ${n + 1}" title="Quitar paso" ${d.steps.length < 2 ? 'disabled' : ''}>✕</button>
+        </div>
       </li>`).join('')}</ol>
-      <button type="button" class="btn small soft" data-r="addstep" style="margin-top:.8rem">＋ Añadir paso</button>
-      <p class="muted" style="font-size:.85rem;margin-top:.6rem">Deja un paso vacío para quitarlo. El tiempo activa un temporizador.</p>`;
+      <div class="row" style="margin-top:.8rem">
+        <button type="button" class="btn small soft" data-r="addstep">＋ Añadir paso</button>
+        ${gone ? `<button type="button" class="btn small ghost" data-r="restoresteps">↺ Recuperar ${gone === 1 ? 'el paso quitado' : `los ${gone} pasos quitados`}</button>` : ''}
+      </div>
+      <p class="muted" style="font-size:.85rem;margin-top:.6rem">Pulsa ✕ para quitar un paso. El tiempo activa un temporizador.</p>`;
     }
     return `<ol class="steps">${d.steps.map((s, n) => `<li data-step="${n}"><span>${esc(s.txt)}</span>${s.adj ? '<span class="rv-adj" title="Ajustado por una sustitución">⇄ ajustado</span>' : ''}${s.min ? `<div class="timer" data-min="${s.min}"><button type="button" class="btn small soft" data-timer>⏱ ${U.mins(s.min)}</button></div>` : ''}</li>`).join('')}</ol>
       <p class="muted" style="font-size:.85rem;margin-top:1rem">Pulsa un paso para tacharlo. Los temporizadores avisan con sonido.</p>`;
@@ -327,7 +343,7 @@
             </div></div>
           <ul class="ing-list rv-list" data-rv="ings"></ul>
           <div data-rv="add"></div>
-          <p class="muted rv-legend">⇄ = admite sustitución · Los opcionales no cuentan para «Puedes hacerla ya»; si los desmarcas, no se añaden a la lista. En «✎ Editar» puedes quitar cualquier ingrediente de la receta.</p>
+          <p class="muted rv-legend">⇄ = admite sustitución · Los opcionales no cuentan para «Puedes hacerla ya»; si los desmarcas, no se añaden a la lista. En «✎ Editar» puedes quitar cualquier ingrediente o paso.</p>
           <h3 style="margin-top:1.6rem">Utensilios</h3>
           <div class="chips" data-rv="tools"></div>
           ${ctx.orig.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${ctx.orig.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-r="leave">${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
@@ -342,6 +358,13 @@
   /* ---------- Cierre con cambios sin guardar ---------- */
   const confirmLeave = () => !isDirty() || confirm('Tienes cambios sin guardar en tu versión. ¿Salir y descartarlos?');
   function close() { if (confirmLeave()) { ctx.forceClose = true; dlg().close(); } }
+
+  /* Enfoca el texto del paso que ocupe la posición n (tras quitar o añadir) */
+  function focusStep(n) {
+    const all = $$('[data-r=steptxt]', dlg());
+    const t = all[Math.min(n, all.length - 1)];
+    t && t.focus();
+  }
 
   /* ---------- Eventos ---------- */
   function onClick(e) {
@@ -367,7 +390,6 @@
       if (a === 'sub') { ctx.ops.subs[id] = b.dataset.to; delete ctx.ops.qtyEdit[b.dataset.to]; ctx.openSub = ''; changed(); return; }
       if (a === 'revert') { const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; delete ctx.ops.qtyEdit[to]; ctx.openSub = ''; changed(); return; }
       if (a === 'remove') {
-        // Vale para esenciales y opcionales: un opcional quitado desaparece de la versión guardada
         if (!ctx.ops.removed.includes(id)) ctx.ops.removed.push(id);
         const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; if (to) delete ctx.ops.qtyEdit[to];
         if (ctx.openSub === id) ctx.openSub = '';
@@ -380,7 +402,23 @@
         ctx.ops.added.push({ id, qty: p ? p[0] * ctx.orig.serves : 0, unit: p ? p[1] : '', opt: false });
         ctx.addQ = ''; changed(false); const f = $('#rvAdd', box); f && f.focus(); return;
       }
-      if (a === 'addstep') { ctx.ops.extraSteps.push({ txt: 'Nuevo paso', min: 0 }); changed(); const all = $$('[data-r=steptxt]', box); all.length && all[all.length - 1].select(); return; }
+      if (a === 'addstep') {
+        ctx.seq = (ctx.seq || 0) + 1;
+        ctx.ops.extraSteps.push({ k: 'x' + ctx.seq, txt: 'Nuevo paso', min: 0 });
+        changed();
+        const all = $$('[data-r=steptxt]', box); all.length && all[all.length - 1].select();
+        return;
+      }
+      if (a === 'delstep') {
+        const k = b.dataset.k, pos = derive().steps.findIndex(s => s.key === k);
+        if (derive().steps.length < 2) return;
+        if (k[0] === 'x') ctx.ops.extraSteps = ctx.ops.extraSteps.filter(x => x.k !== k);   // un paso añadido se descarta sin más
+        else if (!ctx.ops.removedSteps.includes(k)) ctx.ops.removedSteps.push(k);
+        delete ctx.ops.stepEdit[k];
+        changed(); focusStep(pos); S.toast('Paso quitado');
+        return;
+      }
+      if (a === 'restoresteps') { ctx.ops.removedSteps = []; changed(); return; }
       if (a === 'save') return save();
       if (a === 'discard') { if (!confirm('¿Descartar los cambios?')) return; ctx.ops = newOps(); ctx.name = ctx.orig.name; ctx.edit = false; ctx.openSub = ''; renderAll(); return; }
       if (a === 'list') return toList();
@@ -405,7 +443,6 @@
     const t = e.target, r = t.dataset.r;
     if (r === 'on') {
       ctx.on[t.dataset.id] = t.checked;
-      // En una versión guardada, el estado de los opcionales se recuerda sin contar como cambio
       if (ctx.creation) Store.set(s => { const c = s.creations.find(x => x.id === ctx.creation.id); const i = c && c.ings.find(x => x.id === t.dataset.id); if (i) i.on = t.checked; }, true);
       renderIngs(); renderActions(); return;
     }
@@ -416,12 +453,15 @@
       changed(false); return;
     }
     if (r === 'steptxt' || r === 'stepmin') {
-      const i = +t.dataset.i, d = derive(), cur = d.steps[i];
+      const k = t.dataset.k, cur = allSteps().find(s => s.key === k);
       if (!cur) return;
-      const next = { txt: r === 'steptxt' ? t.value.slice(0, 600) : cur.txt, min: r === 'stepmin' ? Math.max(0, Math.min(1440, Math.round(+t.value || 0))) : cur.min };
-      const nOrig = ctx.orig.steps.length;
-      if (i >= nOrig) { ctx.ops.extraSteps[i - nOrig] = next; } else ctx.ops.stepEdit[i] = next;
-      changed(r === 'stepmin' || !next.txt.trim());
+      const txt = r === 'steptxt' ? t.value.slice(0, 600) : cur.txt;
+      // Un paso vaciado se trata como quitado (se puede recuperar)
+      if (!txt.trim()) { t.value = cur.txt; const del = $(`[data-r=delstep][data-k="${k}"]`, dlg()); del && del.click(); return; }
+      const next = { txt, min: r === 'stepmin' ? Math.max(0, Math.min(1440, Math.round(+t.value || 0))) : cur.min };
+      if (k[0] === 'x') { const x = ctx.ops.extraSteps.find(s => s.k === k); if (x) Object.assign(x, next); }
+      else ctx.ops.stepEdit[k] = next;
+      changed(r === 'stepmin');
     }
   }
   function onInput(e) {
@@ -443,7 +483,7 @@
     ctx = {
       base, creation: creation ? clone(creation) : null,
       orig: creation ? fromVariant(creation) : fromRecipe(base),
-      ops: newOps(), serves: creation ? creation.serves : base.serves,
+      ops: newOps(), serves: creation ? creation.serves : base.serves, seq: 0,
       name: creation ? creation.name : base.name + ' (mi versión)', on: {}, edit: false, openSub: '', addQ: ''
     };
     if (!creation) ctx.orig.name = ctx.name;   // el nombre propuesto para la versión no cuenta como cambio

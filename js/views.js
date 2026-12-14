@@ -14,7 +14,9 @@
 
   const icon = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-    clock: '⏱'
+    clock: '⏱',
+    grid2: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2"/><rect x="2" y="11" width="7" height="7" rx="2"/><rect x="11" y="11" width="7" height="7" rx="2"/></svg>',
+    grid4: '<svg viewBox="0 0 20 20" aria-hidden="true">' + [1.5, 6, 10.5, 15].map(y => [1.5, 6, 10.5, 15].map(x => `<rect x="${x}" y="${y}" width="3.5" height="3.5" rx="1"/>`).join('')).join('') + '</svg>'
   };
   const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   const DIFFS = [[1, 'Fácil'], [2, 'Medio'], [3, 'Difícil']];
@@ -235,6 +237,8 @@
 
   V.recetas = function () {
     const usedIngs = [...new Set(S.recipes.flatMap(r => r.ings.map(i => i.id)))].filter(id => id !== 'sal').sort((a, b) => Store.ingName(a).localeCompare(Store.ingName(b), 'es'));
+    const usedTools = S.tools.map(t => t[0]).filter(id => S.recipes.some(r => r.tools.includes(id))).sort((a, b) => S.tool[a].localeCompare(S.tool[b], 'es'));
+    const cols = Store.get().cols || 2;
     return {
       title: 'Recetas',
       html: `
@@ -253,7 +257,9 @@
           <div class="field"><label for="fIng">Con estos ingredientes</label>
             <select id="fIng" class="input"><option value="">Añadir ingrediente…</option>${usedIngs.map(id => `<option value="${id}">${esc(Store.ingName(id))}</option>`).join('')}</select>
             <div class="chips" id="ingSel"></div></div>
-          <div><span class="label">Que use</span><div class="chips" style="margin-top:.5rem">${S.tools.map(([id, n]) => `<button type="button" class="chip" data-f-tool="${id}" aria-pressed="${ui.tools.has(id)}">${esc(n)}</button>`).join('')}</div></div>
+          <div class="field"><label for="fTool">Que use</label>
+            <select id="fTool" class="input"><option value="">Añadir utensilio…</option>${usedTools.map(id => `<option value="${id}">${esc(S.tool[id])}</option>`).join('')}</select>
+            <div class="chips" id="toolSel"></div></div>
           <div class="field"><label for="fTime">Tiempo activo máximo</label>
             <select id="fTime" class="input">${[[0, 'Sin límite'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hora']].map(([v, l]) => `<option value="${v}" ${ui.maxTime == v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <label class="toggle"><input type="checkbox" id="fCan" ${ui.can ? 'checked' : ''}> Puedo hacerla ya</label>
@@ -262,18 +268,28 @@
         </aside>
         <div>
           <div class="results-bar"><p id="count" aria-live="polite" style="margin:0"></p>
-            <label class="row"><span class="label">Ordenar</span><select id="sort" class="input" style="width:auto;min-height:40px">
-              <option value="match" ${ui.sort === 'match' ? 'selected' : ''}>Lo que tengo</option><option value="time" ${ui.sort === 'time' ? 'selected' : ''}>Más rápidas</option><option value="name" ${ui.sort === 'name' ? 'selected' : ''}>A-Z</option></select></label></div>
-          <div class="grid cards" id="results"></div>
+            <div class="row" style="gap:.8rem">
+              <div class="view-toggle" role="group" aria-label="Vista de las recetas">
+                <button type="button" data-cols="2" aria-pressed="${cols === 2}" aria-label="Cuadrícula de 2 columnas" title="2 columnas">${icon.grid2}</button>
+                <button type="button" data-cols="4" aria-pressed="${cols === 4}" aria-label="Cuadrícula de 4 columnas" title="4 columnas">${icon.grid4}</button>
+              </div>
+              <label class="row"><span class="label">Ordenar</span><select id="sort" class="input" style="width:auto;min-height:40px">
+                <option value="match" ${ui.sort === 'match' ? 'selected' : ''}>Lo que tengo</option><option value="time" ${ui.sort === 'time' ? 'selected' : ''}>Más rápidas</option><option value="name" ${ui.sort === 'name' ? 'selected' : ''}>A-Z</option></select></label>
+            </div></div>
+          <div class="grid cards recipe-grid cols-${cols}" id="results"></div>
         </div>
       </section>`,
       mount(root) {
+        const chip = (id, name, attr) => `<button type="button" class="chip" aria-pressed="true" ${attr}="${id}">${esc(name)} <span class="x" aria-hidden="true">✕</span><span class="sr-only">quitar</span></button>`;
         const draw = (still = false) => {
           const list = filtered();
           $('#count', root).textContent = `${list.length} ${list.length === 1 ? 'receta' : 'recetas'}`;
           $('#results', root).innerHTML = list.length ? list.map((r, i) => V.card(r, i, still)).join('')
             : `<div class="empty" style="grid-column:1/-1"><span class="e">🍽️</span><p>No hay recetas con esos filtros. Quita alguno o prueba otra búsqueda.</p></div>`;
-          $('#ingSel', root).innerHTML = [...ui.ings].map(id => `<button type="button" class="chip" aria-pressed="true" data-rm-ing="${id}">${esc(Store.ingName(id))} <span class="x" aria-hidden="true">✕</span><span class="sr-only">quitar</span></button>`).join('');
+          $('#ingSel', root).innerHTML = [...ui.ings].map(id => chip(id, Store.ingName(id), 'data-rm-ing')).join('');
+          $('#toolSel', root).innerHTML = [...ui.tools].map(id => chip(id, S.tool[id], 'data-rm-tool')).join('');
+          // Las opciones ya elegidas no se repiten en los desplegables
+          $$('#fIng option[value], #fTool option[value]', root).forEach(o => { if (o.value) o.hidden = o.disabled = ui.ings.has(o.value) || ui.tools.has(o.value); });
           const n = activeFilters();
           $('#fCount', root).textContent = n ? `(${n})` : '';
           S.Fx.scan(root);
@@ -285,24 +301,33 @@
         });
         $('#q', root).addEventListener('input', U.debounce(e => { ui.q = e.target.value; draw(); }, 150));
         $('#fIng', root).addEventListener('change', e => { if (e.target.value) ui.ings.add(e.target.value); e.target.value = ''; draw(); });
+        $('#fTool', root).addEventListener('change', e => { if (e.target.value) ui.tools.add(e.target.value); e.target.value = ''; draw(); });
         $('#fTime', root).addEventListener('change', e => { ui.maxTime = +e.target.value; draw(); });
         $('#sort', root).addEventListener('change', e => { ui.sort = e.target.value; draw(); });
         [['#fCan', 'can'], ['#fMine', 'mine'], ['#fFav', 'favs']].forEach(([sel, k]) => $(sel, root).addEventListener('change', e => { ui[k] = e.target.checked; draw(); }));
         root.addEventListener('click', e => {
-          const c = e.target.closest('[data-f-cat],[data-f-diff],[data-f-tool],[data-rm-ing],#clearF');
+          const v = e.target.closest('[data-cols]');
+          if (v) {
+            const c = +v.dataset.cols;
+            Store.set(s => { s.cols = c; }, true);
+            $$('[data-cols]', root).forEach(b => b.setAttribute('aria-pressed', +b.dataset.cols === c));
+            const g = $('#results', root); g.classList.remove('cols-2', 'cols-4'); g.classList.add('cols-' + c);
+            return;
+          }
+          const c = e.target.closest('[data-f-cat],[data-f-diff],[data-rm-ing],[data-rm-tool],#clearF');
           if (!c) return;
           if (c.id === 'clearF') {
             Object.assign(ui, { q: '', mine: false, can: false, favs: false, maxTime: 0 }); ui.cats.clear(); ui.diffs.clear(); ui.ings.clear(); ui.tools.clear();
             S.App.render(); return;
           }
           if (c.dataset.rmIng) ui.ings.delete(c.dataset.rmIng);
+          if (c.dataset.rmTool) ui.tools.delete(c.dataset.rmTool);
           if (c.dataset.fDiff) {
-            const v = +c.dataset.fDiff;
-            ui.diffs.has(v) ? ui.diffs.delete(v) : ui.diffs.add(v);
-            c.setAttribute('aria-pressed', ui.diffs.has(v));
+            const n = +c.dataset.fDiff;
+            ui.diffs.has(n) ? ui.diffs.delete(n) : ui.diffs.add(n);
+            c.setAttribute('aria-pressed', ui.diffs.has(n));
           }
-          const set = c.dataset.fCat ? ui.cats : c.dataset.fTool ? ui.tools : null;
-          if (set) { const v = c.dataset.fCat || c.dataset.fTool; set.has(v) ? set.delete(v) : set.add(v); c.setAttribute('aria-pressed', set.has(v)); }
+          if (c.dataset.fCat) { const k = c.dataset.fCat; ui.cats.has(k) ? ui.cats.delete(k) : ui.cats.add(k); c.setAttribute('aria-pressed', ui.cats.has(k)); }
           draw();
         });
         draw();
@@ -426,7 +451,6 @@
   };
 
   /* ================= MI COCINA ================= */
-  /* Ingredientes de cualquier creación (plato del taller o versión de receta) */
   const dishIds = d => (d.items || d.ings || []).map(i => i.id);
   const dropFromDish = (d, id) => { if (d.items) d.items = d.items.filter(i => i.id !== id); if (d.ings) d.ings = d.ings.filter(i => i.id !== id); };
 

@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.5.1';
+  S.VERSION = '1.5.2';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -105,7 +105,8 @@
      v2: + preferencias alimentarias (diet) y laboratorio
      v3: + plato en construcción del taller (lab.draft) y creaciones guardadas
      Formato de copia 4 (v1.5.0): las creaciones pueden ser «versiones» de
-     recetas oficiales (kind: 'recipe'). Desde v1.5.1 guardan su dificultad. */
+     recetas oficiales (kind: 'recipe'). Desde v1.5.1 guardan su dificultad.
+     Desde v1.5.2 se recuerda la vista de Recetas (cols: 2 o 4). */
   const KEY = 'solera.state.v1';
   const STATE_VERSION = 3;
   const BACKUP_FORMAT = 4;
@@ -119,7 +120,7 @@
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
     lab: { draft: null },
     creations: [],
-    theme: 'auto', motion: 'auto',
+    theme: 'auto', motion: 'auto', cols: 2,
     updated: Date.now()
   });
 
@@ -199,7 +200,7 @@
       id, kind: 'recipe', base, name: str(raw.name, 80) || (b.name ? b.name + ' (mi versión)' : 'Receta sin nombre'),
       serves: Math.round(num(raw.serves, 1, 20, b.serves || 2)),
       emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', desc: b.desc || '', hue: b.hue ?? 30,
-      diff: Math.round(num(raw.diff, 1, 3, b.diff || 1)),   // dificultad propia de la versión (1 a 3)
+      diff: Math.round(num(raw.diff, 1, 3, b.diff || 1)),
       tools: (Array.isArray(raw.tools) ? raw.tools : b.tools || []).filter(t => S.tool[t]),
       tech: (Array.isArray(raw.tech) ? raw.tech : b.tech || []).filter(t => S.tech[t]),
       prep: Math.round(num(raw.prep, 0, 1440, b.prep || 0)), cook: Math.round(num(raw.cook, 0, 1440, b.cook || 0)), rest: Math.round(num(raw.rest, 0, 2880, b.rest || 0)),
@@ -283,6 +284,7 @@
 
     if (['auto', 'light', 'dark'].includes(raw.theme)) base.theme = raw.theme;
     if (['auto', 'reduce'].includes(raw.motion)) base.motion = raw.motion;
+    if ([2, 4].includes(raw.cols)) base.cols = raw.cols;
     if (Number.isFinite(raw.updated)) base.updated = raw.updated;
     return base;
   }

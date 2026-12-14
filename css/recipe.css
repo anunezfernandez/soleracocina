@@ -1,5 +1,6 @@
 /* ==========================================================
-   Solera · Ficha de receta: opcionales, sustituciones y versiones
+   Solera · Recetas: ficha (opcionales, sustituciones y versiones),
+   filtros y vista en cuadrícula.
    Reutiliza la ficha existente (.sheet), chips, botones y stepper.
    ========================================================== */
 
@@ -33,6 +34,7 @@
 .rv-swap:hover, .rv-swap[aria-expanded="true"] { border-color: var(--accent); background: var(--bg-2); transform: rotate(180deg); }
 .rv-del { color: var(--text-2); }
 .rv-del:hover { transform: scale(1.1); color: var(--almagra); }
+.rv-del[disabled] { opacity: .35; cursor: default; transform: none; }
 .rv-subnote { margin: .25rem 0 0 0; font-size: .82rem; color: var(--text-2); }
 .rv-removed { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 0 !important; }
 .rv-removed::before { content: none !important; }
@@ -61,6 +63,7 @@
 :root[data-theme="dark"] .rv-adj { color: var(--albero-2); }
 .rv-steps-edit li { cursor: default; display: grid; gap: .5rem; }
 .rv-steps-edit .t-area { background: var(--surface); }
+.rv-stepctl { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .rv-min { display: inline-flex; align-items: center; gap: .4rem; }
 .rv-min .input { width: 5.5rem; min-height: 38px; padding: .35rem .6rem; }
 .rv-min small { color: var(--text-2); }
@@ -69,7 +72,6 @@
 /* --- Dificultad: bolitas oscuras (nivel) y claras (resto) --- */
 .dots i { transition: background .3s, transform .35s var(--ease-spring); }
 .times .dots i { width: 9px; height: 9px; }
-/* En modo edición, la casilla de dificultad gana sitio para «−» y «+» */
 .times.editing { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); }
 .rv-diffctl { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 1.54rem; }
 .rv-diffctl button { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent);
@@ -85,6 +87,38 @@
 .chip.diff-chip .dots i { width: 8px; height: 8px; }
 .chip.diff-chip[aria-pressed="true"] .dots i { background: color-mix(in srgb, var(--accent-ink) 35%, transparent); }
 .chip.diff-chip[aria-pressed="true"] .dots i.on { background: var(--accent-ink); }
+#ingSel:not(:empty), #toolSel:not(:empty) { margin-top: .5rem; }
+
+/* --- Vista de Recetas: cuadrícula de 2 o 4 columnas (ordenador) --- */
+.view-toggle { display: none; gap: .2rem; padding: .25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.view-toggle button { width: 38px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer;
+  transition: background .3s, color .3s, transform .35s var(--ease-spring); }
+.view-toggle button svg { width: 18px; height: 18px; fill: currentColor; }
+.view-toggle button:hover { color: var(--accent); }
+.view-toggle button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.view-toggle button:active { transform: scale(.92); }
+
+@media (min-width: 901px) {
+  .view-toggle { display: inline-flex; }
+  .grid.cards.recipe-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.cards.recipe-grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  /* Tarjeta compacta para la vista de 4 columnas */
+  .recipe-grid.cols-4 .rcard { border-radius: 26px; }
+  .recipe-grid.cols-4 .rcard .art { height: 120px; }
+  .recipe-grid.cols-4 .rcard .art::before { width: 96px; height: 96px; }
+  .recipe-grid.cols-4 .rcard .emoji { font-size: 3rem; }
+  .recipe-grid.cols-4 .rcard .body { padding: .85rem .9rem 1rem; gap: .4rem; }
+  .recipe-grid.cols-4 .rcard h3 { font-size: 1.05rem; line-height: 1.15; }
+  .recipe-grid.cols-4 .rcard .meta { font-size: .76rem; gap: .2rem .6rem; }
+  .recipe-grid.cols-4 .rcard .chips { gap: .3rem; }
+  .recipe-grid.cols-4 .rcard .chip.tag { font-size: .72rem; min-height: 24px; padding: .15rem .55rem; }
+  .recipe-grid.cols-4 .rcard .status { left: .6rem; top: .6rem; }
+  .recipe-grid.cols-4 .rcard .pill { font-size: .68rem; padding: .2rem .5rem; }
+  .recipe-grid.cols-4 .rcard .fav { width: 34px; height: 34px; top: .55rem; right: .55rem; font-size: .95rem; }
+}
+@media (min-width: 1100px) {
+  .grid.cards.recipe-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 /* --- Mis creaciones: origen de la creación --- */
 .rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
