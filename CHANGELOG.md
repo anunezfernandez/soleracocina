@@ -1,5 +1,14 @@
 # Cambios
 
+## v1.4.2 — Taller creativo más grande
+
+## Cambiado
+- El taller creativo mide como máximo dos veces el alto de la pantalla (antes, una). Por encima de ese límite, el contenido de la etapa se desplaza por dentro.
+- Al llegar al principio o al final del taller, el scroll continúa con la página también en escritorio.
+- El taller deja de quedarse fijo al hacer scroll en escritorio; el explorador sigue acompañando.
+
+# Cambios
+
 ## v1.4.1 — Ajustes taller creativo
 
 Ajustes de usabilidad sobre la v1.4.0. Cierra la fase 2b.
