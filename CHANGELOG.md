@@ -1,5 +1,26 @@
 # Cambios
 
+## v1.5.0 — Sustituciones y versiones de recetas
+
+Fase 2c. Las recetas oficiales se mantienen intactas; cualquier modificación se guarda como versión propia en Mis creaciones.
+
+## Añadido
+- Ingredientes opcionales: no cuentan para «Puedes hacerla ya» ni «Faltan N». A la lista solo van los opcionales marcados.
+- Sustituciones (⇄) agrupadas en directas y con ajustes. Ajustan cantidades, el texto de los pasos y los tiempos de cocción. Se pueden deshacer una a una.
+- Modo edición: cantidades, quitar y añadir ingredientes, editar y añadir pasos.
+- «Tu versión»: el primer cambio convierte la ficha en una versión propia que se guarda en Mis creaciones. «Añadir a la lista» con cambios guarda y añade a la vez.
+- Aviso al salir con cambios sin guardar.
+- Mis creaciones distingue platos del taller y versiones de recetas («Basada en…», con enlace a la original).
+- Cálculo de alérgenos preparado para la fase 3 (solo esenciales y opcionales marcados).
+
+## Cambiado
+- Opcionales marcados en las 27 recetas oficiales (lista en CHANGELOG.md).
+- Cuatro pasos oficiales reformulados para que las sustituciones se lean bien.
+- Ficha de receta en `js/recipe.js` y `css/recipe.css`.
+- Copia de seguridad formato 4, compatible con copias anteriores.
+
+# Cambios
+
 ## v1.4.2 — Taller creativo más grande
 
 ## Cambiado
