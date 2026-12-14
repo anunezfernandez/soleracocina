@@ -1,5 +1,31 @@
 # Cambios
 
+## v1.4.0 — Taller creativo del laboratorio
+
+Fase 2b. El laboratorio pasa de generar ideas sueltas a construir platos completos, siguiendo el método de trabajo de elBulli: producto, asociación, técnica y concepto, y ficha.
+
+## Añadido
+- Taller creativo en cuatro etapas: Producto, Asociar, Técnica y Ficha.
+- Ingrediente de partida por búsqueda, desde tu cocina, con «Sorpréndeme» o con «＋ Al taller» desde el explorador.
+- Seis huecos (proteína, base, verduras, salsa o perfil, aromáticos, toque final) con propuestas por afinidad y por lo que tienes en casa. Las cantidades recomendadas son orientativas: cualquier ingrediente puede ir en cualquier hueco.
+- Atajos de sabor combinables y aviso de contrastes.
+- Técnica propuesta por componente, modificable.
+- Ocho conceptos creativos aplicados al plato: clásico, asociación, cambio de técnica, dos texturas, dulce-salado, adaptación, deconstrucción y minimalismo.
+- Ficha con nombre automático editable, raciones, cantidades orientativas, pasos generados y editables, valoración y cuaderno de cata.
+- Añadir a la lista de la compra lo que falta en casa.
+- Mis creaciones: guardar, reabrir, editar y borrar platos.
+- Unos 170 pares de afinidad nuevos entre ingredientes (375 en total).
+
+## Cambiado
+- Los métodos del generador de ideas pasan a ser los conceptos creativos del taller.
+- En escritorio, el explorador acompaña al taller al hacer scroll.
+- Copia de seguridad formato 3: un único archivo que incluye las creaciones. Compatible con copias anteriores.
+
+## Corregido
+- Panel del laboratorio en azul claro con tema automático y sistema en modo oscuro.
+
+# Cambios
+
 ## v1.3.1 — Filtros de ingredientes y Mi cocina por categorías
 
 ### Añadido
