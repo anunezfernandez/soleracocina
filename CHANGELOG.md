@@ -1,5 +1,18 @@
 # Cambios
 
+## v1.4.1 — Ajustes taller creativo
+
+Ajustes de usabilidad sobre la v1.4.0. Cierra la fase 2b.
+
+## Cambiado
+- El taller creativo tiene scroll propio, independiente del de la página: título y etapas fijos, solo se desplaza el contenido de la etapa.
+- El scroll del taller se conserva al añadir o quitar ingredientes y vuelve al principio al cambiar de etapa.
+- En móvil, al llegar al final del taller el gesto continúa con la página.
+- Mis creaciones: botones «🧺 Añadir», «Editar» y «Borrar». «Añadir» lleva a la lista de la compra lo que falta para ese plato; «Abrir» pasa a llamarse «Editar».
+- Las tarjetas de Mis creaciones muestran las raciones.
+
+# Cambios
+
 ## v1.4.0 — Taller creativo del laboratorio
 
 Fase 2b. El laboratorio pasa de generar ideas sueltas a construir platos completos, siguiendo el método de trabajo de elBulli: producto, asociación, técnica y concepto, y ficha.
