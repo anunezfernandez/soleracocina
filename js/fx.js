@@ -25,28 +25,55 @@
       try { sessionStorage.setItem('solera.intro', '1'); } catch (_) { }
       setTimeout(() => el.remove(), 1200);
       removeEventListener('keydown', end);
+      revealByRect();
     };
     el.addEventListener('click', end);
     addEventListener('keydown', end);
     setTimeout(end, 2600);
   };
 
-  /* ---------- Apariciones al hacer scroll ---------- */
-  // Tras aparecer, las tarjetas inclinables pasan a .settled (transición rápida para el 3D)
+  /* ---------- Apariciones al hacer scroll ----------
+     Tres mecanismos, por orden:
+     1. IntersectionObserver (el normal).
+     2. Comprobación por posición en cada scroll, redimensionado y cambio de vista.
+     3. Red de seguridad: pasados unos segundos, todo lo que esté por encima
+        del borde inferior de la pantalla se revela aunque 1 y 2 fallen.
+     Así ningún contenido puede quedarse oculto en ningún navegador. */
   const settle = el => {
     if (!el.matches('.rcard, .door')) return;
-    const delay = reduce() ? 0 : 1000 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;
+    const delay = reduce() ? 0 : 1250 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;
     setTimeout(() => el.classList.add('settled'), delay);
   };
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
-    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); settle(e.target); io.unobserve(e.target); } });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: .08 }) : null;
+  let io = null;
+  const reveal = el => {
+    if (el.classList.contains('in')) return;
+    el.classList.add('in'); settle(el);
+    if (io) io.unobserve(el);
+  };
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) reveal(e.target); });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+  }
 
+  function revealByRect(margin = .92) {
+    $$('[data-reveal]:not(.in)').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight * margin && r.bottom > 0) reveal(el);
+      else if (r.bottom <= 0) reveal(el); // ya se ha pasado de largo
+    });
+  }
+  Fx.revealByRect = revealByRect;
+
+  let safety;
   Fx.scan = function (scope = document) {
     $$('[data-reveal]:not(.in)', scope).forEach(el => {
-      if (io && !reduce()) io.observe(el);
-      else { el.classList.add('in'); settle(el); }
+      if (reduce() || !io) reveal(el);
+      else io.observe(el);
     });
+    requestAnimationFrame(() => revealByRect());
+    clearTimeout(safety);
+    safety = setTimeout(() => revealByRect(1), 2500);
     $$('[data-count]', scope).forEach(countUp);
     $$('.tilt', scope).forEach(tilt);
   };
@@ -59,6 +86,7 @@
       const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
       root.style.setProperty('--scroll', max > 0 ? (y / max).toFixed(4) : 0);
       $('.topbar')?.classList.toggle('scrolled', y > 20);
+      revealByRect();
       if (!reduce()) $$('[data-speed]').forEach(el => {
         const r = el.getBoundingClientRect();
         if (r.bottom < -200 || r.top > innerHeight + 200) return;
@@ -69,17 +97,20 @@
   }
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onScroll);
+  addEventListener('load', () => revealByRect());
   Fx.refresh = onScroll;
 
   /* ---------- Contadores ---------- */
   function countUp(el) {
     if (el.dataset.counted) return; el.dataset.counted = 1;
     const to = +el.dataset.count || 0;
-    if (reduce() || !to) { el.textContent = to; return; }
-    const t0 = performance.now(), dur = 1200;
+    if (reduce() || !to || !('IntersectionObserver' in window)) { el.textContent = to; return; }
+    const dur = 1200;
+    let t0 = 0;
     const step = now => {
-      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(to * e);
+      if (!t0) t0 = now;
+      const p = Math.min(1, (now - t0) / dur);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
       if (p < 1) requestAnimationFrame(step);
     };
     el.textContent = '0';
