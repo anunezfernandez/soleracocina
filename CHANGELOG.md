@@ -1,5 +1,17 @@
 # Cambios
 
+## v1.5.1 — Quitar opcionales, dificultad editable y filtro de dificultad
+
+## Añadido
+- En «✎ Editar», los ingredientes opcionales también se pueden quitar del todo. Conviven con el desmarcado: desmarcar no cuenta como cambio; quitar sí, y el ingrediente desaparece de la versión guardada. Se recupera desde «Quitados».
+- Dificultad editable en «✎ Editar»: «−» y «+» junto a las bolitas, entre 1 y 3. Se guarda con tu versión.
+- Filtro de dificultad en Recetas: Fácil, Medio y Difícil, con sus bolitas. Combinables.
+
+## Cambiado
+- Las versiones de receta guardan su propia dificultad; las anteriores toman la de la receta original.
+
+# Cambios
+
 ## v1.5.0 — Sustituciones y versiones de recetas
 
 Fase 2c. Las recetas oficiales se mantienen intactas; cualquier modificación se guarda como versión propia en Mis creaciones.
