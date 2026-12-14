@@ -6,12 +6,14 @@
    ========================================================== */
 
 /* --- Scroll independiente del taller ---
-   El panel tiene la altura de la pantalla como máximo. La cabecera
-   (título y etapas) queda fija y solo se desplaza el contenido de la
-   etapa (.t-stage), sin mover la página. */
-.lab.taller { display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h) - 2rem); max-height: calc(100dvh - var(--header-h) - 2rem); }
+   Norma: el panel mide como máximo dos veces el alto de la pantalla.
+   La cabecera (título y etapas) queda arriba y el contenido de la etapa
+   (.t-stage) se desplaza por dentro cuando supera ese límite.
+   Al llegar al principio o al final del taller, el gesto continúa
+   con la página, para no quedar atrapado en un panel tan alto. */
+.lab.taller { display: flex; flex-direction: column; max-height: calc(200vh - var(--header-h) - 2rem); max-height: calc(200dvh - var(--header-h) - 2rem); }
 .lab.taller > .eyebrow { align-self: flex-start; }
-.t-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: auto;
+.t-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: auto; scroll-behavior: auto;
   margin: 0 -.6rem; padding: 0 .6rem .4rem; border-radius: 28px 64px 28px 64px;
   scrollbar-width: thin; scrollbar-color: rgba(243, 198, 110, .7) transparent; }
 .t-stage:focus { outline: none; }
@@ -20,15 +22,14 @@
 .t-stage::-webkit-scrollbar-thumb { background: rgba(243, 198, 110, .7); border-radius: 8px; }
 .t-stage::-webkit-scrollbar-track { background: transparent; }
 
-/* En escritorio, explorador y taller acompañan al scroll de la página */
+/* En escritorio, el explorador acompaña al taller mientras se recorre la página */
 @media (min-width: 901px) {
-  .lab-split .explorer, .lab-split .taller { position: sticky; top: calc(var(--header-h) + 1rem); }
+  .lab-split .explorer { position: sticky; top: calc(var(--header-h) + 1rem); }
 }
 /* En móvil y tableta, el taller deja hueco para el menú inferior.
    Al llegar al final del taller, el gesto continúa con la página. */
 @media (max-width: 900px) {
-  .lab.taller { max-height: calc(100vh - 64px - 7rem); max-height: calc(100dvh - 64px - 7rem); min-height: 420px; }
-  .t-stage { overscroll-behavior: auto; }
+  .lab.taller { max-height: calc(200vh - 128px - 14rem); max-height: calc(200dvh - 128px - 14rem); }
   /* Cabecera más compacta para dejar más sitio al contenido */
   .taller .t-top h2 { font-size: clamp(1.6rem, 7vw, 2.2rem); margin: .2rem 0 .8rem !important; }
   .taller .t-steps { margin-bottom: .9rem; }
