@@ -71,7 +71,6 @@
     const fav = e.target.closest('[data-act="fav"]');
     if (fav) {
       const id = fav.dataset.id;
-      // Se guarda sin repintar la vista: solo se actualizan los botones afectados
       Store.set(s => { s.favs[id] = !s.favs[id]; }, true);
       S.Views.syncFavs(id);
       if (current === 'recetas' && S.ui.favs && redraw) redraw();

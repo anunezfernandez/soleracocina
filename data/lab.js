@@ -39,8 +39,7 @@ SOLERA.labProfiles = [
   { id: 'ajillo',       name: 'Al ajillo',    icon: '🧄', ings: ['ajo', 'guindilla', 'perejil', 'aceite'] }
 ];
 
-/* ---------- Conceptos creativos ----------
-   Métodos de creatividad aplicados al plato en construcción. */
+/* ---------- Conceptos creativos ---------- */
 SOLERA.labConcepts = [
   { id: 'clasico',        name: 'Clásico',           icon: '🍽️', desc: 'Sin concepto: el plato tal como lo has combinado.' },
   { id: 'asociacion',     name: 'Asociación',        icon: '🔗', desc: 'Busca un ingrediente que conecte con varios de los que ya tienes.' },
@@ -103,9 +102,7 @@ SOLERA.pairsExtra = [
   ['queso_curado','albahaca'],['limon','perejil'],['aguacate','cilantro'],['jengibre','lima'],['jengibre','ajo']
 ];
 
-/* ---------- Ración orientativa por persona ----------
-   [cantidad, unidad]. 0 = al gusto. Si un ingrediente no aparece,
-   se usa la ración por defecto de su papel en el plato. */
+/* ---------- Ración orientativa por persona ---------- */
 SOLERA.labPortions = {
   pollo: [150, 'g'], pavo: [150, 'g'], cerdo: [150, 'g'], ternera_picada: [125, 'g'], salmon: [1, 'lomo'], merluza: [150, 'g'],
   gambas: [100, 'g'], atun: [1, 'lata'], tofu: [125, 'g'], huevo: [2, 'ud'], garbanzos: [130, 'g'], lentejas: [130, 'g'],
@@ -130,16 +127,12 @@ SOLERA.labShort = {
   zanahoria: 'zanahoria', cebolla: 'cebolla', tomate: 'tomate', aguacate: 'aguacate', queso_curado: 'queso', queso_crema: 'queso crema', miel: 'miel',
   mostaza: 'mostaza', caldo: 'caldo', tahini: 'tahini', cacahuete: 'cacahuete', almendra: 'almendra'
 };
-/* Cómo se nombra la salsa cuando solo hay un ingrediente en ese hueco */
 SOLERA.labSauceWord = {
   curry: 'al curry', soja: 'a la soja', yogur: 'con yogur', nata: 'a la crema', pimenton: 'al pimentón', miel: 'a la miel', mostaza: 'a la mostaza',
   leche_coco: 'al coco', tomate_triturado: 'con tomate', tomate_frito: 'con tomate', caldo: 'en caldo', tahini: 'con tahini', cacahuete: 'con cacahuete'
 };
 
-/* ---------- Preparación por grupo culinario ----------
-   tech: técnica por defecto ('' = sin técnica de la escuela)
-   note: cómo se prepara cuando no hay técnica o como matiz
-   min:  minutos orientativos */
+/* ---------- Preparación por grupo culinario ---------- */
 SOLERA.labPrep = {
   ave:              { tech: 'maillard', min: 7,  note: 'en dados o tiras' },
   cerdo:            { tech: 'maillard', min: 8,  note: 'en dados o filetes finos' },
@@ -164,7 +157,6 @@ SOLERA.labPrep = {
   fruta:            { tech: '',         min: 0,  note: 'En crudo, en láminas o machacado con sal.' },
   encurtido:        { tech: '',         min: 0,  note: 'En crudo, picado.' }
 };
-/* Excepciones por ingrediente dentro de un grupo */
 SOLERA.labPrepById = {
   cuscus: { tech: '', min: 5, note: 'Hidrata con el mismo volumen de agua o caldo hirviendo, tapa 5 minutos y suelta con un tenedor.' },
   quinoa: { tech: '', min: 14, note: 'Lávala y cuécela 12-15 minutos en el doble de agua; escurre.' },

@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.4.2';
+  S.VERSION = '1.5.0';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -44,7 +44,6 @@
       shelf: raw.shelf ?? 365, pack: raw.pack || null, eq: raw.eq || {}, alias: raw.alias || []
     };
   });
-  // Afinidades adicionales (data/lab.js) y simetría: si A combina con B, B combina con A
   (S.pairsExtra || []).forEach(([a, b]) => { if (S.ing[a] && S.ing[b] && !S.ing[a].pairs.includes(b)) S.ing[a].pairs.push(b); });
   Object.values(S.ing).forEach(i => i.pairs.forEach(p => { const o = S.ing[p]; if (o && !o.pairs.includes(i.id)) o.pairs.push(i.id); }));
   S.tool = Object.fromEntries(S.tools.map(([id, name]) => [id, name]));
@@ -53,7 +52,6 @@
   const catHue = { primeros: 12, comidas: 28, cenas: 220, guarniciones: 80, postres: 340, desayunos: 42, meriendas: 18 };
   S.recipes.forEach(r => { r.hue = catHue[r.cats[0]] ?? 30; r.total = r.prep + r.cook + r.rest; });
 
-  /* Índice de nombres y sinónimos (para reconocer lo que escribe el usuario) */
   const nameIndex = new Map();
   Object.values(S.ing).forEach(i => [i.name, ...i.alias].forEach(n => { const k = U.norm(n); if (k && !nameIndex.has(k)) nameIndex.set(k, i.id); }));
 
@@ -63,7 +61,6 @@
     sameGroup(id) { const g = S.ing[id]?.group; return g ? Object.values(S.ing).filter(i => i.group === g && i.id !== id).map(i => i.id) : []; },
     byRole(role) { return Object.values(S.ing).filter(i => i.roles.includes(role)).map(i => i.id); },
     byGroup(group) { return Object.values(S.ing).filter(i => i.group === group).map(i => i.id); },
-    /* ¿Combinan? 2 = afinidad directa, 1 = comparten afinidades, 0 = nada, -1 = contraste */
     affinity(a, b) {
       const A = S.ing[a], B = S.ing[b];
       if (!A || !B || a === b) return 0;
@@ -76,16 +73,20 @@
       if (!i) return { contains: [], may: [], compound: true, unknown: true };
       return { contains: [...i.al], may: [...i.may], compound: i.compound, unknown: false };
     },
+    /* Alérgenos de una receta o versión (preparado para la fase 3).
+       Solo cuentan los ingredientes esenciales y los opcionales marcados;
+       los opcionales desmarcados se devuelven aparte como aviso. */
     recipeAllergens(r) {
-      const contains = new Set(), may = new Set(), compound = [], unknown = [];
-      r.ings.forEach(({ id }) => {
-        const a = Rel.allergens(id);
+      const contains = new Set(), may = new Set(), compound = [], unknown = [], ifAdded = {};
+      r.ings.forEach(ing => {
+        const a = Rel.allergens(ing.id);
+        if (ing.opt && ing.on === false) { if (a.contains.length) ifAdded[ing.id] = a.contains; return; }
         a.contains.forEach(x => contains.add(x));
-        a.may.forEach(x => { if (!a.contains.includes(x)) may.add(x); });
-        if (a.unknown) unknown.push(id); else if (a.compound) compound.push(id);
+        a.may.forEach(x => may.add(x));
+        if (a.unknown) unknown.push(ing.id); else if (a.compound) compound.push(ing.id);
       });
       contains.forEach(x => may.delete(x));
-      return { contains: [...contains], may: [...may], compound, unknown };
+      return { contains: [...contains], may: [...may], compound, unknown, ifAdded };
     },
     toPackUnit(id, qty, unit) {
       const i = S.ing[id];
@@ -102,20 +103,22 @@
   /* ---------- Estado persistente ----------
      v1: despensa, utensilios, productos propios, favoritas, hechas, lista, tema
      v2: + preferencias alimentarias (diet) y laboratorio
-     v3: + plato en construcción del taller (lab.draft) y creaciones guardadas */
-  const KEY = 'solera.state.v1';           // se mantiene el nombre para no perder datos
+     v3: + plato en construcción del taller (lab.draft) y creaciones guardadas
+     Formato de copia 4 (v1.5.0): las creaciones pueden ser «versiones» de
+     recetas oficiales (kind: 'recipe'). */
+  const KEY = 'solera.state.v1';
   const STATE_VERSION = 3;
-  const BACKUP_FORMAT = 3;
+  const BACKUP_FORMAT = 4;
   const fresh = () => ({
     v: STATE_VERSION,
     pantry: Object.fromEntries(S.defaultPantry.map(id => [id, true])),
     tools: Object.fromEntries(S.tools.filter(t => t[2]).map(t => [t[0], true])),
-    custom: [],          // productos propios: {id, name, section, fam}
+    custom: [],
     favs: {}, done: {},
-    list: [],            // {key, id, name, qty, unit, section, checked, from:[]}
+    list: [],
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
     lab: { draft: null },
-    creations: [],       // platos creados en el taller
+    creations: [],
     theme: 'auto', motion: 'auto',
     updated: Date.now()
   });
@@ -123,8 +126,8 @@
   const UNIT_ALIAS = { lomos: 'lomo', latas: 'lata' };
   const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v, min, max, def) => Number.isFinite(+v) ? Math.min(max, Math.max(min, +v)) : def;
 
-  /* Une un producto a la lista evitando duplicados */
   function mergeInto(list, item) {
     const same = list.filter(x => !x.checked && x.id === item.id);
     let ex = same.find(x => x.unit === item.unit || !x.qty || !item.qty);
@@ -147,7 +150,7 @@
 
   const findByName = name => { const id = nameIndex.get(U.norm(name)); return id ? S.ing[id] : null; };
 
-  /* Plato del taller: valida cada campo y descarta lo desconocido */
+  /* Plato del taller */
   const SLOT_IDS = new Set((S.labSlots || []).map(s => s.id));
   const CONCEPT_IDS = new Set((S.labConcepts || []).map(c => c.id));
   function sanitizeDish(raw, knownIng) {
@@ -165,19 +168,47 @@
     }
     const id = /^c_[a-z0-9]+$/.test(raw.id || '') ? raw.id : '';
     return {
-      id, items, tech,
+      id, kind: 'lab', items, tech,
       name: str(raw.name, 80), nameAuto: raw.nameAuto !== false,
       concept: CONCEPT_IDS.has(raw.concept) ? raw.concept : 'clasico', cdata,
-      serves: Number.isFinite(+raw.serves) ? Math.min(20, Math.max(1, Math.round(+raw.serves))) : 2,
+      serves: Math.round(num(raw.serves, 1, 20, 2)),
       steps: Array.isArray(raw.steps) ? raw.steps.map(s => str(s, 400)).filter(Boolean).slice(0, 30) : null,
       notes: str(raw.notes, 2000),
-      rating: Number.isFinite(+raw.rating) ? Math.min(5, Math.max(0, Math.round(+raw.rating))) : 0,
+      rating: Math.round(num(raw.rating, 0, 5, 0)),
       created: Number.isFinite(raw.created) ? raw.created : Date.now(),
       updated: Number.isFinite(raw.updated) ? raw.updated : Date.now()
     };
   }
 
-  /* Valida, normaliza y migra cualquier estado (guardado o importado). */
+  /* Versión de una receta oficial (kind: 'recipe') */
+  const UNIT_OK = v => /^[a-záéíóúñ]{0,12}$/i.test(v);
+  function sanitizeVariant(raw, knownIng) {
+    if (!isObj(raw) || !Array.isArray(raw.ings) || !Array.isArray(raw.steps)) return null;
+    const seen = new Set();
+    const ings = raw.ings.slice(0, 40).filter(isObj).map(i => ({
+      id: str(i.id, 45), qty: num(i.qty, 0, 100000, 0), unit: UNIT_ALIAS[str(i.unit, 12)] || str(i.unit, 12),
+      opt: i.opt === true, on: i.on !== false
+    })).filter(i => knownIng(i.id) && UNIT_OK(i.unit) && !seen.has(i.id) && seen.add(i.id));
+    if (!ings.length) return null;
+    const steps = raw.steps.slice(0, 40).filter(isObj).map(s => ({ txt: str(s.txt, 600), min: Math.round(num(s.min, 0, 1440, 0)) })).filter(s => s.txt);
+    if (!steps.length) return null;
+    const base = S.recipe[raw.base] ? raw.base : '';
+    const b = S.recipe[base] || {};
+    const id = /^c_[a-z0-9]+$/.test(raw.id || '') ? raw.id : '';
+    return {
+      id, kind: 'recipe', base, name: str(raw.name, 80) || (b.name ? b.name + ' (mi versión)' : 'Receta sin nombre'),
+      serves: Math.round(num(raw.serves, 1, 20, b.serves || 2)),
+      emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', desc: b.desc || '', diff: b.diff || 1, hue: b.hue ?? 30,
+      tools: (Array.isArray(raw.tools) ? raw.tools : b.tools || []).filter(t => S.tool[t]),
+      tech: (Array.isArray(raw.tech) ? raw.tech : b.tech || []).filter(t => S.tech[t]),
+      prep: Math.round(num(raw.prep, 0, 1440, b.prep || 0)), cook: Math.round(num(raw.cook, 0, 1440, b.cook || 0)), rest: Math.round(num(raw.rest, 0, 2880, b.rest || 0)),
+      ings, steps,
+      notes: str(raw.notes, 2000), rating: Math.round(num(raw.rating, 0, 5, 0)),
+      created: Number.isFinite(raw.created) ? raw.created : Date.now(),
+      updated: Number.isFinite(raw.updated) ? raw.updated : Date.now()
+    };
+  }
+
   function sanitize(raw) {
     const base = fresh();
     if (!isObj(raw)) return base;
@@ -232,16 +263,16 @@
       base.diet = { allergies: alOrIng(raw.diet.allergies), intolerances: alOrIng(raw.diet.intolerances), disliked: ingList(raw.diet.disliked), liked: ingList(raw.diet.liked) };
     }
 
-    /* v3: taller y creaciones. Los ids de ingredientes se corrigen con fix(). */
     const fixDish = d => isObj(d) && Array.isArray(d.items)
       ? { ...d, items: d.items.map(it => isObj(it) ? { ...it, id: fix(str(it.id, 45)) } : it),
           tech: isObj(d.tech) ? Object.fromEntries(Object.entries(d.tech).map(([k, v]) => [fix(k), v])) : {} }
       : d;
+    const fixVar = d => isObj(d) && Array.isArray(d.ings) ? { ...d, ings: d.ings.map(i => isObj(i) ? { ...i, id: fix(str(i.id, 45)) } : i) } : d;
     if (isObj(raw.lab)) base.lab.draft = sanitizeDish(fixDish(raw.lab.draft), knownIng);
     if (Array.isArray(raw.creations)) {
       const ids = new Set();
-      raw.creations.slice(0, 200).forEach(c => {
-        const d = sanitizeDish(fixDish(c), knownIng);
+      raw.creations.slice(0, 300).forEach(c => {
+        const d = isObj(c) && c.kind === 'recipe' ? sanitizeVariant(fixVar(c), knownIng) : sanitizeDish(fixDish(c), knownIng);
         if (!d) return;
         if (!d.id || ids.has(d.id)) d.id = 'c_' + (Date.now() + ids.size).toString(36) + Math.random().toString(36).slice(2, 6);
         if (!d.name) d.name = 'Plato sin nombre';
@@ -265,7 +296,7 @@
     catch (e) { S.toast && S.toast('No se ha podido guardar en este navegador'); }
   }, 120);
   const emit = () => listeners.forEach(fn => fn(state));
-  persist(); // guarda ya el estado migrado
+  persist();
 
   const Store = S.Store = {
     get: () => state,
@@ -278,12 +309,18 @@
     findByName: name => findByName(name),
     knownIng: id => !!S.ing[id] || state.custom.some(c => c.id === id),
     sanitizeDish: d => sanitizeDish(d, Store.knownIng),
+    sanitizeVariant: d => sanitizeVariant(d, Store.knownIng),
 
-    missing(r) { return r.ings.filter(i => i.id !== 'sal' && !state.pantry[i.id]); },
+    /* Lo que falta para una receta o versión: solo ingredientes ESENCIALES.
+       Los opcionales no cuentan para «Puedes hacerla ya» ni «Faltan N». */
+    missing(r) { return r.ings.filter(i => i.id !== 'sal' && !i.opt && !state.pantry[i.id]); },
     missingTools(r) { return r.tools.filter(t => !state.tools[t]); },
     canMake(r) { return !Store.missing(r).length && !Store.missingTools(r).length; },
+    /* Para la lista de la compra: esenciales que faltan + opcionales marcados que faltan */
+    toBuy(r, onMap) {
+      return r.ings.filter(i => i.id !== 'sal' && !state.pantry[i.id] && (!i.opt || (onMap ? onMap[i.id] !== false : i.on !== false)));
+    },
 
-    /* Añade productos a la lista: entries = [{id, qty, unit}] */
     addToList(entries, from) {
       let added = 0;
       Store.set(s => {
@@ -296,9 +333,9 @@
       });
       return added;
     },
-    addRecipeToList(r, serves) {
+    addRecipeToList(r, serves, onMap) {
       const k = serves / r.serves;
-      return Store.addToList(Store.missing(r).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit })), r.name);
+      return Store.addToList(Store.toBuy(r, onMap).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit })), r.name);
     },
     addManual(name) {
       const clean = String(name).trim().slice(0, 60);
@@ -327,7 +364,6 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
-    /* Acepta copias de formato 1, 2 y 3. Rechaza las de versiones futuras. */
     parseBackup(text) {
       let data;
       try { data = JSON.parse(text); } catch (_) { throw new Error('El archivo no es un JSON válido.'); }

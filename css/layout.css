@@ -35,7 +35,6 @@
 
 .top-actions { display: flex; gap: .4rem; }
 
-/* Entre escritorio y móvil: menú compacto en la cabecera */
 @media (max-width: 1120px) and (min-width: 961px) {
   .nav a { padding: .5rem .7rem; font-size: .9rem; }
   .brand small { display: none; }
@@ -118,7 +117,6 @@ body.intro-on .announce-box { animation-delay: 2.2s; }
 .section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2.5rem; }
 .section-head p { max-width: 48ch; margin: 0; color: var(--text-2); }
 
-/* overflow-x: clip recorta el círculo decorativo por la derecha sin cortarlo por arriba */
 .page-hero { padding: clamp(2.5rem, 6vw, 5rem) 0 2rem; position: relative; isolation: isolate; overflow-x: clip; }
 .page-hero h1 { font-size: clamp(2.4rem, 7vw, 5.6rem); margin: .3em 0 .2em; }
 .page-hero p { max-width: 56ch; color: var(--text-2); font-size: 1.1rem; }
@@ -127,7 +125,6 @@ body.intro-on .announce-box { animation-delay: 2.2s; }
 
 .grid { display: grid; gap: 1.4rem; }
 .grid.cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
-/* Las tres puertas de inicio ocupan todo el ancho disponible */
 .grid.cards:has(> .door) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
 .grid.two { grid-template-columns: 1fr 1fr; }
 @media (max-width: 480px) { .grid.two { grid-template-columns: 1fr; } }
@@ -162,7 +159,6 @@ body.intro-on .announce-box { animation-delay: 2.2s; }
 .footer a { color: #EFE2CF; }
 .footer small { opacity: .7; }
 
-/* #main y las anclas reciben el foco por programa al navegar: sin contorno */
 #main:focus, [tabindex="-1"]:focus { outline: none; }
 
 @media print {

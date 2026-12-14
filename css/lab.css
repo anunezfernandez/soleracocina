@@ -1,8 +1,7 @@
 /* ==========================================================
    Solera · Taller creativo del laboratorio
-   Reutiliza el panel azul (.lab), las tarjetas crema (.idea), chips,
-   botones, stepper y lista de pasos existentes. Aquí solo se añade
-   la disposición propia del taller.
+   Reutiliza el panel azul (.lab), chips, botones, stepper y lista de
+   pasos existentes. Aquí solo se añade la disposición propia del taller.
    ========================================================== */
 
 /* --- Scroll independiente del taller ---
@@ -26,11 +25,9 @@
 @media (min-width: 901px) {
   .lab-split .explorer { position: sticky; top: calc(var(--header-h) + 1rem); }
 }
-/* En móvil y tableta, el taller deja hueco para el menú inferior.
-   Al llegar al final del taller, el gesto continúa con la página. */
+/* En móvil y tableta, la misma norma sobre el espacio útil (sin cabecera ni menú inferior) */
 @media (max-width: 900px) {
   .lab.taller { max-height: calc(200vh - 128px - 14rem); max-height: calc(200dvh - 128px - 14rem); }
-  /* Cabecera más compacta para dejar más sitio al contenido */
   .taller .t-top h2 { font-size: clamp(1.6rem, 7vw, 2.2rem); margin: .2rem 0 .8rem !important; }
   .taller .t-steps { margin-bottom: .9rem; }
 }
@@ -76,7 +73,6 @@
 .t-resume { margin-top: 1.4rem; padding: 1rem 1.1rem; border-radius: 20px; background: var(--bg-2); display: grid; gap: .8rem; }
 .t-only { font-size: .9rem; }
 
-/* Marca «lo tienes» dentro de un chip */
 .chip .home { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .chip[aria-pressed="true"] .home { background: currentColor; }
 

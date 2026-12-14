@@ -1,0 +1,71 @@
+/* ==========================================================
+   Solera · Ficha de receta: opcionales, sustituciones y versiones
+   Reutiliza la ficha existente (.sheet), chips, botones y stepper.
+   ========================================================== */
+
+/* --- Aviso «Tu versión» en la cabecera --- */
+.rv-banner { grid-column: 1 / -1; display: grid; gap: .6rem; padding: .9rem 1rem; border-radius: 22px 40px 22px 40px;
+  background: rgba(255, 249, 238, .82); color: var(--tinta); animation: ideaIn .6s var(--ease-spring); }
+:root[data-theme="dark"] .rv-banner { background: rgba(22, 16, 12, .55); color: var(--text); }
+.rv-banner p { margin: 0; font-size: .95rem; }
+.rv-banner b { color: var(--almagra); font-family: var(--font-display); font-size: 1.05rem; }
+:root[data-theme="dark"] .rv-banner b { color: var(--albero-2); }
+.rv-banner .input { flex: 1; min-width: min(100%, 220px); min-height: 42px; padding: .5rem .9rem; font: 600 1rem var(--font-display); }
+.rv-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.rv-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+/* --- Ingredientes --- */
+.rv-list li.rv-ing { display: block; padding: .5rem 0; }
+.rv-list li.rv-ing::before { content: none; }
+.rv-row { display: flex; align-items: center; gap: .55rem; min-height: 36px; }
+.rv-row > span:not(.rv-name):not(.rv-qty) { white-space: nowrap; }
+.rv-name { flex: 1; min-width: 0; }
+.rv-ing.no .rv-name { color: var(--naranja); }
+.rv-ing.no .rv-name::before { content: "●"; margin-right: .35rem; font-size: .6rem; vertical-align: middle; }
+.rv-ing.off .rv-name, .rv-ing.off .rv-row > span:last-of-type { color: var(--text-2); text-decoration: line-through; opacity: .65; }
+.rv-ing.off .rv-name::before { content: none; }
+.rv-check { flex: none; width: 20px; height: 20px; accent-color: var(--ok); cursor: pointer; }
+.rv-tag { display: inline-block; margin-left: .3rem; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; letter-spacing: .02em;
+  background: var(--bg-2); color: var(--text-2); vertical-align: 1px; text-decoration: none; }
+.rv-tag.new { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+.rv-swap { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 700; color: var(--accent);
+  display: grid; place-items: center; transition: transform .35s var(--ease-spring), background .2s, border-color .2s; }
+.rv-swap:hover, .rv-swap[aria-expanded="true"] { border-color: var(--accent); background: var(--bg-2); transform: rotate(180deg); }
+.rv-del { color: var(--text-2); }
+.rv-del:hover { transform: scale(1.1); color: var(--almagra); }
+.rv-subnote { margin: .25rem 0 0 0; font-size: .82rem; color: var(--text-2); }
+.rv-removed { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 0 !important; }
+.rv-removed::before { content: none !important; }
+.rv-restore { cursor: pointer; }
+.rv-qty { display: inline-flex; align-items: center; gap: .3rem; }
+.rv-qty .input { width: 5.5rem; min-height: 38px; padding: .35rem .6rem; text-align: right; }
+.rv-qty small { min-width: 2.5ch; color: var(--text-2); }
+.rv-legend { font-size: .82rem; margin: .7rem 0 0; }
+
+/* --- Panel de sustituciones --- */
+.rv-panel { margin-top: .6rem; padding: .9rem; border-radius: 20px 36px 20px 36px; background: var(--bg-2); display: grid; gap: .5rem; animation: ddIn .35s var(--ease-spring); }
+.rv-panel .label { margin-top: .3rem; }
+.rv-opt { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: .1rem .5rem; width: 100%; text-align: left; cursor: pointer;
+  padding: .6rem .8rem; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); transition: border-color .2s, transform .3s var(--ease-spring); }
+.rv-opt:hover { border-color: var(--accent); transform: translateX(3px); }
+.rv-opt small { grid-column: 1 / -1; color: var(--text-2); font-size: .82rem; line-height: 1.4; }
+.rv-opt .home { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+/* --- Añadir ingrediente (modo edición) --- */
+.rv-add { margin-top: .8rem; display: grid; gap: .5rem; }
+.rv-add .input { min-height: 44px; }
+
+/* --- Pasos --- */
+.rv-adj { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600;
+  background: color-mix(in srgb, var(--albero) 25%, transparent); color: var(--tinta); }
+:root[data-theme="dark"] .rv-adj { color: var(--albero-2); }
+.rv-steps-edit li { cursor: default; display: grid; gap: .5rem; }
+.rv-steps-edit .t-area { background: var(--surface); }
+.rv-min { display: inline-flex; align-items: center; gap: .4rem; }
+.rv-min .input { width: 5.5rem; min-height: 38px; padding: .35rem .6rem; }
+.rv-min small { color: var(--text-2); }
+.times .rv-changed b { color: var(--accent); }
+
+/* --- Mis creaciones: origen de la creación --- */
+.rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
+.rv-origin .rv-link { text-transform: none; letter-spacing: 0; color: var(--accent); }

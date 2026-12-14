@@ -2,30 +2,29 @@
    Solera · Vistas
    Cada vista devuelve { title, html, mount(root) }.
    mount puede devolver una función que se llama cuando cambian los datos.
+   La ficha de receta vive en js/recipe.js.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
   const V = S.Views = {};
   const ui = S.ui = {
     q: '', cats: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false,
-    mapQ: '', mapFam: '',   // filtros del mapa de ingredientes
-    kitQ: '', kitFam: ''    // filtros de Mi cocina
+    mapQ: '', mapFam: '', kitQ: '', kitFam: ''
   };
 
   const icon = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-    clock: '⏱', tool: '🍳'
+    clock: '⏱'
   };
   const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   const sunDeco = (hue = 38) => `<div class="deco" aria-hidden="true" style="background:radial-gradient(circle at 35% 30%, hsl(${hue} 90% 78%), hsl(${hue - 10} 80% 55%))"></div>`;
   const favLabel = (on, name) => `${on ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${name}`;
+  V.openRecipe = id => S.RecipeSheet && S.RecipeSheet.open(id);
 
   /* ---------- Filtros de ingredientes compartidos (Laboratorio y Mi cocina) ---------- */
-  const MINE = '__mine';   // categoría «Mis productos» (productos propios sin categoría)
+  const MINE = '__mine';
   const matches = (item, q) => !q || U.norm(item.name).includes(q) || (item.alias || []).some(a => U.norm(a).includes(q));
 
-  /* Desplegable estilizado: botón + lista de opciones (patrón listbox accesible).
-     opts: [{ value, label, hue, count, cls }] */
   const ddDot = o => `<span class="dd-dot ${o.cls || ''}" style="--h:${o.hue ?? 38}" aria-hidden="true"></span>`;
   function dropdownHTML(key, label, opts, value) {
     const cur = opts.find(o => o.value === value) || opts[0];
@@ -54,7 +53,6 @@
       el.classList.add('open'); list.hidden = false; btn.setAttribute('aria-expanded', 'true');
       setActive(opts.findIndex(o => o.getAttribute('aria-selected') === 'true'));
       list.focus({ preventScroll: true });
-      // Si la lista queda por debajo del borde de la pantalla, se desplaza lo justo para verla
       list.scrollIntoView({ block: 'nearest', behavior: S.Fx.reduce() ? 'auto' : 'smooth' });
     };
     const close = refocus => {
@@ -186,7 +184,7 @@
         <div class="wrap">
           <div class="section-head"><div><span class="eyebrow" data-reveal="left">Tres caminos</span><h2 data-reveal="up">Aprende, prueba, <em>inventa</em>.</h2></div><p data-reveal="up">Las recetas te dan resultados hoy. Las técnicas y el laboratorio te enseñan a cocinar sin receta.</p></div>
           <div class="grid cards">
-            <a class="door d1 tilt" href="#/recetas" data-reveal="clip" style="--stagger:0"><h3>Recetas</h3><p>Filtra por ingredientes, utensilios y tiempo. Cada ficha genera su lista de la compra.</p><span class="big" aria-hidden="true">🥘</span><span class="go" aria-hidden="true">→</span></a>
+            <a class="door d1 tilt" href="#/recetas" data-reveal="clip" style="--stagger:0"><h3>Recetas</h3><p>Filtra por ingredientes, utensilios y tiempo. Adáptalas a lo que tienes y guarda tu versión.</p><span class="big" aria-hidden="true">🥘</span><span class="go" aria-hidden="true">→</span></a>
             <a class="door d2 tilt" href="#/tecnicas" data-reveal="clip" style="--stagger:1"><h3>Técnicas</h3><p>${S.techniques.length} técnicas con claves, errores habituales y recetas para practicarlas.</p><span class="big" aria-hidden="true">🔥</span><span class="go" aria-hidden="true">→</span></a>
             <a class="door d3 tilt" href="#/ingredientes" data-reveal="clip" style="--stagger:2"><h3>Laboratorio</h3><p>Afinidades entre ${S.ingredients.length} ingredientes y un taller para crear tus propios platos.</p><span class="big" aria-hidden="true">🧪</span><span class="go" aria-hidden="true">→</span></a>
           </div>
@@ -241,7 +239,7 @@
       <section class="page-hero"><div class="wrap">${sunDeco(20)}
         <span class="eyebrow">Recetario</span>
         <h1 data-reveal="up">Recetas <em>a tu medida</em></h1>
-        <p data-reveal="up">Busca por nombre, ingrediente, técnica o utensilio. Las que puedes hacer con lo que tienes aparecen primero.</p>
+        <p data-reveal="up">Busca por nombre, ingrediente, técnica o utensilio. Las que puedes hacer con lo que tienes aparecen primero. Dentro de cada receta puedes sustituir ingredientes y guardar tu versión.</p>
         <div class="search" data-reveal="up" style="margin-top:1.6rem">${icon.search}<label class="sr-only" for="q">Buscar recetas</label><input id="q" class="input" type="search" placeholder="Prueba con «airfryer», «limón» o «emulsionar»…" value="${esc(ui.q)}" autocomplete="off"></div>
         <button type="button" class="btn soft small filters-toggle" id="fToggle" aria-controls="filters" aria-expanded="${ui.filtersOpen}" style="margin-top:1rem">Filtros <span id="fCount"></span></button>
       </div></section>
@@ -336,10 +334,7 @@
     };
   };
 
-  /* ================= INGREDIENTES + LABORATORIO =================
-     Izquierda: explorador de cada ingrediente (sin cambios).
-     Derecha: taller creativo (js/lab.js).
-     Debajo: Mis creaciones y el mapa completo de ingredientes. */
+  /* ================= INGREDIENTES + LABORATORIO ================= */
   const N = id => Store.ingName(id);
 
   V.ingredientes = function () {
@@ -423,6 +418,10 @@
   };
 
   /* ================= MI COCINA ================= */
+  /* Ingredientes de cualquier creación (plato del taller o versión de receta) */
+  const dishIds = d => (d.items || d.ings || []).map(i => i.id);
+  const dropFromDish = (d, id) => { if (d.items) d.items = d.items.filter(i => i.id !== id); if (d.ings) d.ings = d.ings.filter(i => i.id !== id); };
+
   V.cocina = function () {
     return {
       title: 'Mi cocina',
@@ -498,13 +497,13 @@
           if (t) Store.set(s => { s.tools[t.dataset.tool] = !s.tools[t.dataset.tool]; });
           if (rm) {
             const id = rm.dataset.rmCustom, st = Store.get();
-            const used = [st.lab.draft, ...st.creations].filter(d => d && d.items.some(i => i.id === id)).length;
-            if (used && !confirm(`Este producto aparece en ${used} ${used === 1 ? 'plato' : 'platos'} del laboratorio y se quitará de ellos. ¿Eliminarlo?`)) return;
+            const used = [st.lab.draft, ...st.creations].filter(d => d && dishIds(d).includes(id)).length;
+            if (used && !confirm(`Este producto aparece en ${used} ${used === 1 ? 'plato' : 'platos'} de Mis creaciones y se quitará de ellos. ¿Eliminarlo?`)) return;
             Store.set(s => {
               s.custom = s.custom.filter(c => c.id !== id); delete s.pantry[id];
-              [s.lab.draft, ...s.creations].forEach(d => { if (d) d.items = d.items.filter(i => i.id !== id); });
+              [s.lab.draft, ...s.creations].forEach(d => { if (d) dropFromDish(d, id); });
               if (s.lab.draft && !s.lab.draft.items.length) s.lab.draft = null;
-              s.creations = s.creations.filter(d => d.items.length);
+              s.creations = s.creations.filter(d => dishIds(d).length);
             });
           }
         });
@@ -606,7 +605,7 @@
         <p data-reveal="up">Solera guarda todo en el almacenamiento local de este navegador. No hay servidor ni cuenta. Los datos se mantienen aunque cierres el navegador o apagues el ordenador, siempre que abras la app desde la misma dirección y con el mismo navegador.</p>
       </div></section>
       <section class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));padding-bottom:3rem;align-items:start">
-        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Un único archivo con todo: despensa, productos propios, favoritas, recetas hechas, lista de la compra y tus creaciones del laboratorio. Sirve para pasar los datos a otro navegador u ordenador.</p>
+        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Un único archivo con todo: despensa, productos propios, favoritas, recetas hechas, lista de la compra y Mis creaciones (platos del taller y tus versiones de recetas). Sirve para pasar los datos a otro navegador u ordenador.</p>
           <div class="row"><button type="button" class="btn" id="exp">Exportar copia</button><label class="btn soft" for="imp" tabindex="0">Importar copia</label><input type="file" id="imp" accept="application/json,.json" class="sr-only"></div>
           <p class="muted" style="font-size:.85rem;margin-top:1rem">Última modificación: ${new Date(st.updated).toLocaleString('es-ES')}</p></div>
         <div class="shelf" data-reveal="up" style="--stagger:1"><h3>Apariencia</h3>
@@ -632,100 +631,12 @@
           catch (err) { S.toast(err.message || 'El archivo no es una copia válida de Solera'); return; }
           const s = parsed.summary;
           const when = s.exported && !isNaN(s.exported) ? ` del ${s.exported.toLocaleDateString('es-ES')}` : '';
-          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones del laboratorio\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
+          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
           if (!ok) return;
           Store.applyBackup(parsed.state); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render();
         });
         $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera, incluidas tus creaciones?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
       }
     };
-  };
-
-  /* ================= FICHA DE RECETA (diálogo) ================= */
-  let timers = [];
-  const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
-
-  V.openRecipe = function (id) {
-    const r = S.recipe[id]; if (!r) return;
-    const dlg = $('#recipeDialog');
-    let serves = r.serves;
-    clearTimers();
-
-    const ingsHTML = () => {
-      const st = Store.get(), k = serves / r.serves;
-      return r.ings.map(i => { const no = i.id !== 'sal' && !st.pantry[i.id]; return `<li class="${no ? 'no' : ''}"><span>${esc(Store.ingName(i.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}</span><span>${U.fmtQty(i.qty * k, i.unit)}</span></li>`; }).join('');
-    };
-    const toolsHTML = () => { const st = Store.get(); return r.tools.map(t => `<span class="chip tag ${st.tools[t] ? '' : 'missing'}">${st.tools[t] ? '✓' : '✕'} ${esc(S.tool[t])}</span>`).join(''); };
-
-    const st0 = Store.get();
-    dlg.innerHTML = `<div class="sheet-inner">
-      <header class="sheet-head" style="--h:${r.hue}">
-        <div class="emoji" aria-hidden="true">${r.emoji}</div>
-        <div><span class="eyebrow" style="color:inherit">${r.cats.map(c => S.categories[c]).join(' · ')} · ${esc(r.origin)}</span>
-          <h2 id="dlgTitle">${esc(r.name)}</h2><p style="margin:0;max-width:52ch">${esc(r.desc)}</p></div>
-        <button type="button" class="icon-btn sheet-close" data-close aria-label="Cerrar">✕</button>
-      </header>
-      <div class="sheet-body">
-        <div>
-          <div class="times">
-            <div><b>${r.prep}</b><small>min prep.</small></div><div><b>${r.cook}</b><small>min cocción</small></div>
-            <div><b>${r.rest >= 60 ? Math.round(r.rest / 60) + ' h' : r.rest}</b><small>${r.rest >= 60 ? 'reposo' : 'min reposo'}</small></div><div><b>${dots(r.diff)}</b><small>dificultad</small></div>
-          </div>
-          <div class="row" style="justify-content:space-between;margin-bottom:.6rem"><h3 style="margin:0">Ingredientes</h3>
-            <div class="stepper" role="group" aria-label="Raciones"><button type="button" data-srv="-1" aria-label="Menos raciones">−</button><output aria-live="polite" data-serves>${serves} rac.</output><button type="button" data-srv="1" aria-label="Más raciones">+</button></div></div>
-          <ul class="ing-list" data-ings>${ingsHTML()}</ul>
-          <h3 style="margin-top:1.6rem">Utensilios</h3>
-          <div class="chips" data-tools>${toolsHTML()}</div>
-          ${r.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${r.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-close>${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
-          <div class="row" style="margin-top:1.8rem">
-            <button type="button" class="btn" data-addlist-recipe></button>
-            <button type="button" class="btn soft" data-act="fav" data-id="${r.id}" aria-pressed="${!!st0.favs[r.id]}">${st0.favs[r.id] ? '❤️ Favorita' : '🤍 Favorita'}</button>
-            <button type="button" class="btn soft" data-done></button>
-          </div>
-        </div>
-        <div><h3>Paso a paso</h3><ol class="steps">${r.steps.map((s, n) => `<li data-step="${n}"><span>${esc(s.txt)}</span>${s.min ? `<div class="timer" data-min="${s.min}"><button type="button" class="btn small soft" data-timer>⏱ ${U.mins(s.min)}</button></div>` : ''}</li>`).join('')}</ol>
-          <p class="muted" style="font-size:.85rem;margin-top:1rem">Pulsa un paso para tacharlo. Los temporizadores avisan con sonido.</p></div>
-      </div></div>`;
-
-    const sync = () => {
-      const st = Store.get(), miss = Store.missing(r);
-      $('[data-ings]', dlg).innerHTML = ingsHTML();
-      $('[data-tools]', dlg).innerHTML = toolsHTML();
-      $('[data-serves]', dlg).textContent = `${serves} rac.`;
-      const add = $('[data-addlist-recipe]', dlg);
-      add.disabled = !miss.length;
-      add.textContent = miss.length ? `Añadir ${miss.length} a la lista` : 'Tienes todo ✓';
-      const done = $('[data-done]', dlg);
-      done.setAttribute('aria-pressed', !!st.done[r.id]);
-      done.textContent = st.done[r.id] ? '✓ Hecha' : 'Marcar hecha';
-    };
-
-    dlg.onclick = e => {
-      if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
-      const srv = e.target.closest('[data-srv]');
-      if (srv) { serves = Math.min(20, Math.max(1, serves + +srv.dataset.srv)); sync(); return; }
-      if (e.target.closest('[data-addlist-recipe]')) { const n = Store.addRecipeToList(r, serves); S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`); return; }
-      if (e.target.closest('[data-done]')) { Store.set(s => { s.done[r.id] = !s.done[r.id]; }); return; }
-      const tb = e.target.closest('[data-timer]');
-      if (tb) {
-        const box = tb.parentElement;
-        if (box._iv) { clearInterval(box._iv); box._iv = null; box.className = 'timer'; tb.textContent = '⏱ ' + U.mins(+box.dataset.min); return; }
-        let left = +box.dataset.min * 60; box.className = 'timer running';
-        const tick = () => {
-          const m = Math.floor(left / 60), s = left % 60; tb.textContent = `⏸ ${m}:${String(s).padStart(2, '0')}`;
-          if (left-- <= 0) { clearInterval(box._iv); box._iv = null; box.className = 'timer ring'; tb.textContent = '¡Listo! ✓'; S.Fx.beep(); S.toast(`Temporizador terminado: ${r.name}`); }
-        };
-        tick(); box._iv = setInterval(tick, 1000); timers.push(box._iv);
-        return;
-      }
-      const li = e.target.closest('.steps li');
-      if (li && !e.target.closest('.timer')) li.classList.toggle('done');
-    };
-    dlg.onclose = () => { clearTimers(); dlg._sync = null; document.body.classList.remove('locked'); };
-    dlg._sync = sync;
-    sync();
-    dlg.setAttribute('aria-labelledby', 'dlgTitle');
-    if (!dlg.open) dlg.showModal();
-    document.body.classList.add('locked');
   };
 })();

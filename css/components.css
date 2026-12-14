@@ -101,7 +101,6 @@
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .dots i.on { background: var(--accent); }
 
-/* Botón que cubre toda la tarjeta (accesible por teclado) */
 .stretch { all: unset; cursor: pointer; }
 .stretch::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
 .stretch:focus-visible { outline: none; }
@@ -203,7 +202,6 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .shelf { background: var(--surface); border-radius: var(--r-lg); padding: 1.6rem; box-shadow: var(--shadow); min-width: 0; }
 .shelf h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .shelf h3 small { font: 500 .85rem var(--font-body); color: var(--text-2); }
-/* Estantería de una categoría del mapa: mismo indicador de color que en Laboratorio */
 .shelf.fam-shelf h3 { align-items: center; justify-content: flex-start; }
 .shelf.fam-shelf h3::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: var(--blob); background: hsl(var(--h) 65% 55%); }
 .shelf.fam-shelf h3 small { margin-left: auto; }

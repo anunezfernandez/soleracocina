@@ -1,21 +1,15 @@
 /* ==========================================================
-   Solera · Taller creativo (laboratorio)
+   Solera · Taller creativo (laboratorio) y Mis creaciones
 
    Cuatro etapas inspiradas en el método de trabajo de elBulli:
-     1. Producto            → ingrediente de partida (o «Sorpréndeme»)
-     2. Asociar             → huecos del plato con propuestas por afinidad
-     3. Técnica y concepto  → cómo se cocina cada parte + método creativo
-     4. Ficha               → nombre, cantidades, pasos, notas de cata,
-                              guardar y lista de la compra
-
+     1. Producto · 2. Asociar · 3. Técnica y concepto · 4. Ficha
    Todo son recomendaciones: cualquier ingrediente puede ir en cualquier
    hueco y en el número que se quiera.
-   El plato en curso se guarda solo (state.lab.draft) y las creaciones
-   guardadas viven en state.creations (incluidas en la copia de seguridad).
 
-   El contenido de cada etapa tiene scroll propio (.t-stage), independiente
-   del de la página. Al repintar dentro de la misma etapa se conserva la
-   posición de ese scroll.
+   Mis creaciones reúne dos tipos de platos:
+     · kind 'lab'    → creados en el taller (se editan en el taller)
+     · kind 'recipe' → versiones de recetas oficiales (se editan en la
+                       ficha de receta, js/recipe.js)
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel;
@@ -26,7 +20,6 @@
   const L = { stage: 1, q: '', addSlot: '', addQ: '', only: false, offsets: {}, editSteps: false, mounted: false };
   let root = null, taller = null, creationsBox = null;
 
-  /* ---------- Utilidades del plato ---------- */
   const draft = () => Store.get().lab.draft;
   const items = (d, slot) => (d ? d.items.filter(i => !slot || i.slot === slot).map(i => i.id) : []);
   const has = id => Store.has(id);
@@ -37,7 +30,6 @@
   const pick = (arr, seed = 0) => arr.length ? arr[Math.abs(seed) % arr.length] : null;
   const custom = id => Store.get().custom.find(c => c.id === id);
 
-  /* Hueco por defecto de un ingrediente */
   function slotOf(id) {
     const i = S.ing[id];
     if (!i) {
@@ -49,14 +41,13 @@
     return i.roles.includes('dulce') ? 'toque' : 'aroma';
   }
 
-  /* Guarda el borrador sin repintar la página y repinta solo el taller */
   function update(mutator, rerender = true) {
     Store.set(s => { if (s.lab.draft) { mutator(s.lab.draft); s.lab.draft.updated = Date.now(); } }, true);
     if (rerender) render();
   }
   function newDraft(firstId) {
     Store.set(s => {
-      s.lab.draft = { id: '', items: firstId ? [{ id: firstId, slot: slotOf(firstId) }] : [], tech: {}, name: '', nameAuto: true,
+      s.lab.draft = { id: '', kind: 'lab', items: firstId ? [{ id: firstId, slot: slotOf(firstId) }] : [], tech: {}, name: '', nameAuto: true,
         concept: 'clasico', cdata: {}, serves: 2, steps: null, notes: '', rating: 0, created: Date.now(), updated: Date.now() };
     }, true);
     L.offsets = {}; L.addSlot = ''; L.editSteps = false;
@@ -201,19 +192,14 @@
       if (t) return S.labTechStep[t] + (t === p.tech && p.note ? `, ${p.note}` : '') + extra;
       return (p.note || 'Prepara en crudo, cortado al gusto').replace(/\.$/, '') + extra;
     };
-
     const toCut = [...P, ...V].filter(x => !['conserva_pescado', 'legumbre', 'huevo', 'hoja'].includes(g(x)));
     const toChop = A.filter(x => g(x) === 'aromatico');
     if (toCut.length || toChop.length) step('Preparación', [toCut.length ? `Corta ${listY(toCut.map(short))}` : '', toChop.length ? `pica ${listY(toChop.map(short))}` : ''].filter(Boolean).join(' y ').replace(/^p/, m => toCut.length ? m : 'P'), 0);
-
     const lateBase = B.filter(x => g(x) === 'pan' || x === 'cuscus');
     B.filter(x => !lateBase.includes(x)).forEach(x => step(cap(short(x)), prepLine(x), minOf(d, x)));
-
     const lateP = P.filter(x => ['huevo', 'legumbre', 'conserva_pescado'].includes(g(x)));
     P.filter(x => !lateP.includes(x)).forEach(x => step(cap(short(x)), prepLine(x, '. Reserva'), minOf(d, x)));
     V.filter(x => g(x) !== 'hoja' && g(x) !== 'fruta').forEach(x => step(cap(short(x)), prepLine(x), minOf(d, x)));
-
-    /* Salsa: se construye según lo que haya en el hueco, aunque mezcle estilos */
     const aromas = A.filter(x => g(x) === 'aromatico'), spices = [...A, ...Sa].filter(x => g(x) === 'especia');
     const tomato = Sa.filter(x => g(x) === 'salsa_tomate'), cream = Sa.filter(x => g(x) === 'lacteo_graso'), broth = Sa.filter(x => g(x) === 'caldo');
     const glaze = Sa.filter(x => ['salsa_asiatica', 'endulzante', 'condimento'].includes(g(x)));
@@ -231,12 +217,10 @@
     if (glaze.length) step(hot ? 'Glaseado' : 'Salsa', `Mezcla ${listY(glaze.map(short))}; añádelo al final y reduce hasta que quede brillante`, 3);
     if (cold.length) step('Salsa fría', `Mezcla ${listY(cold.map(short))} con una pizca de sal; sírvela fría o añádela fuera del fuego para que no se corte`, 0);
     if (!hot && !glaze.length && !cold.length && A.length) step('Aceite aromático', `Calienta aceite con ${listY(A.map(short))} a fuego bajo y úsalo para aliñar`, 4);
-
     V.filter(x => g(x) === 'hoja').forEach(x => step(cap(short(x)), prepLine(x), 1));
     lateP.forEach(x => step(cap(short(x)), prepLine(x), minOf(d, x)));
     if (P.length && (tomato.length || cream.length || broth.length) && P.some(x => !lateP.includes(x))) step('Unir', `Devuelve ${listY(P.filter(x => !lateP.includes(x)).map(short))} a la salsa y cocina todo junto`, 4);
     lateBase.forEach(x => step(cap(short(x)), prepLine(x), minOf(d, x)));
-
     if (d.concept === 'textura') {
       const t = proposal(d).target;
       if (t) step('Dos texturas', `Tritura una parte de ${short(t)} con un poco de aceite o caldo hasta hacer una crema; dora la otra hasta que cruja`, 6);
@@ -257,7 +241,6 @@
     return steps;
   }
 
-  /* Búsqueda con prioridad: nombre o sinónimo exacto > empieza por > contiene */
   function searchIngs(q, exclude = [], max = 10) {
     const st = Store.get();
     const rank = i => {
@@ -300,9 +283,8 @@
   function startResults(q) {
     const d = draft(), inDish = items(d);
     let list;
-    if (q) {
-      list = searchIngs(q);
-    } else {
+    if (q) list = searchIngs(q);
+    else {
       list = Object.values(S.ing).filter(i => has(i.id) && i.roles.some(r => MAIN_SLOTS.includes(r))).map(i => i.id).slice(0, 8);
       if (list.length < 4) list = [...list, ...['pollo', 'garbanzos', 'salmon', 'berenjena', 'tofu', 'champinones'].filter(x => S.ing[x] && !list.includes(x))].slice(0, 8);
     }
@@ -408,7 +390,6 @@
     const d = draft();
     if (!d && L.stage > 1) L.stage = 1;
     const fk = document.activeElement?.dataset?.fk;
-    // Scroll propio del taller: se conserva al repintar dentro de la misma etapa
     const prev = $('.t-stage', taller);
     const keep = !focusStage && prev && +prev.dataset.stage === L.stage ? prev.scrollTop : 0;
     const body = L.stage === 1 ? stage1(d) : L.stage === 2 ? stage2(d) : L.stage === 3 ? stage3(d) : stage4(d);
@@ -419,7 +400,6 @@
     stageEl.scrollTop = keep;
     if (focusStage) {
       const t = $('.t-title', taller); t && t.focus({ preventScroll: true });
-      // Solo se desplaza la página si la cabecera del taller no está a la vista
       const r = taller.getBoundingClientRect();
       if (r.top < 0 || r.top > innerHeight * .6) taller.scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'start' });
     }
@@ -428,17 +408,29 @@
   }
   function go(stage) { L.stage = Math.min(4, Math.max(1, stage)); L.addSlot = ''; L.editSteps = false; render(true); }
 
+  /* ---------- Mis creaciones ---------- */
+  const isVariant = c => c.kind === 'recipe';
+  /* Lo que falta en casa para una creación, con cantidades */
+  function creationToBuy(c) {
+    if (isVariant(c)) return Store.toBuy(c).map(i => ({ id: i.id, qty: i.qty, unit: i.unit }));
+    return missingRows(c).map(r => ({ id: r.id, qty: r.qty, unit: r.unit }));
+  }
   function renderCreations() {
     if (!creationsBox || !creationsBox.isConnected) return;
     const list = [...Store.get().creations].sort((a, b) => b.updated - a.updated);
     const fa = document.activeElement, fkey = fa && creationsBox.contains(fa) && fa.dataset.c ? `[data-c="${fa.dataset.c}"][data-id="${fa.dataset.id}"]` : '';
     $('#ccount', root).textContent = list.length ? `${list.length} ${list.length === 1 ? 'plato' : 'platos'}` : '';
     creationsBox.innerHTML = list.length ? list.map(c => {
-      const miss = missingRows(c).length;
+      const miss = creationToBuy(c).length, v = isVariant(c);
+      const ids = v ? c.ings.map(i => i.id) : c.items.map(i => i.id);
+      const base = v && S.recipe[c.base];
+      const meta = [c.rating ? '☀'.repeat(c.rating) : '', new Date(c.updated).toLocaleDateString('es-ES'),
+        !v && c.concept !== 'clasico' ? esc(CONCEPT[c.concept].name) : '', `${c.serves} rac.`].filter(Boolean).join(' · ');
       return `<article class="shelf t-creation">
+        ${v ? `<span class="rv-origin">${base ? `Basada en <button type="button" class="rv-link" data-c="base" data-id="${c.id}">${esc(base.name)}</button>` : 'Versión de receta'}</span>` : '<span class="rv-origin">Creada en el taller</span>'}
         <h3>${esc(c.name)}</h3>
-        <p class="muted" style="margin:0 0 .6rem;font-size:.85rem">${'☀'.repeat(c.rating)}${c.rating ? ' · ' : ''}${new Date(c.updated).toLocaleDateString('es-ES')}${c.concept !== 'clasico' ? ' · ' + esc(CONCEPT[c.concept].name) : ''} · ${c.serves} rac.</p>
-        <div class="chips">${c.items.slice(0, 7).map(i => `<span class="chip tag ${has(i.id) ? '' : 'missing'}">${esc(N(i.id))}</span>`).join('')}${c.items.length > 7 ? `<span class="chip tag">+${c.items.length - 7}</span>` : ''}</div>
+        <p class="muted" style="margin:0 0 .6rem;font-size:.85rem">${meta}</p>
+        <div class="chips">${ids.slice(0, 7).map(id => `<span class="chip tag ${has(id) || id === 'sal' ? '' : 'missing'}">${esc(N(id))}</span>`).join('')}${ids.length > 7 ? `<span class="chip tag">+${ids.length - 7}</span>` : ''}</div>
         <div class="row t-cactions">
           <button type="button" class="btn small" data-c="list" data-id="${c.id}" ${miss ? '' : 'disabled'} aria-label="${miss ? `Añadir a la lista lo que falta para ${esc(c.name)} (${miss})` : `Tienes todo para ${esc(c.name)}`}">${miss ? `🧺 Añadir <span class="t-badge">${miss}</span>` : '✓ Tienes todo'}</button>
           <button type="button" class="btn small soft" data-c="open" data-id="${c.id}" aria-label="Editar ${esc(c.name)}">Editar</button>
@@ -446,7 +438,7 @@
         </div>
       </article>`;
     }).join('')
-      : `<div class="empty" style="grid-column:1/-1;padding:2rem 1rem"><span class="e">📓</span><p>Aún no has guardado ningún plato. Créalo en el taller y pulsa «Guardar en Mis creaciones».</p></div>`;
+      : `<div class="empty" style="grid-column:1/-1;padding:2rem 1rem"><span class="e">📓</span><p>Aún no has guardado ningún plato. Créalo en el taller o modifica una receta y guarda tu versión.</p></div>`;
     if (fkey) { const el = creationsBox.querySelector(fkey); el && !el.disabled && el.focus({ preventScroll: true }); }
   }
 
@@ -478,7 +470,7 @@
       const x = s.lab.draft;
       if (x.nameAuto || !x.name) x.name = autoName(x);
       if (!x.id || !s.creations.some(c => c.id === x.id)) { x.id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); isNew = true; }
-      x.updated = Date.now();
+      x.kind = 'lab'; x.updated = Date.now();
       const copy = JSON.parse(JSON.stringify(x));
       const i = s.creations.findIndex(c => c.id === x.id);
       if (i >= 0) s.creations[i] = copy; else s.creations.push(copy);
@@ -486,12 +478,11 @@
     S.toast(isNew ? 'Guardado en Mis creaciones' : 'Cambios guardados');
     render(); renderCreations();
   }
-  /* Lista de la compra: sirve para el plato en curso y para las creaciones guardadas */
-  function toList(d) {
+  function toList(d, name) {
     if (!d) return;
-    const miss = missingRows(d);
+    const miss = creationToBuy(d);
     if (!miss.length) { S.toast('Tienes todo lo necesario'); return; }
-    const n = Store.addToList(miss.map(r => ({ id: r.id, qty: r.qty, unit: r.unit })), dishName(d));
+    const n = Store.addToList(miss, name || dishName(d));
     S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`);
   }
 
@@ -558,12 +549,15 @@
   function onCreation(e) {
     const b = e.target.closest('[data-c]'); if (!b) return;
     const c = Store.get().creations.find(x => x.id === b.dataset.id); if (!c) return;
-    if (b.dataset.c === 'list') {
-      toList(c);
-    } else if (b.dataset.c === 'del') {
+    const a = b.dataset.c;
+    if (a === 'list') toList(c, c.name);
+    else if (a === 'base') S.RecipeSheet.open(c.base);
+    else if (a === 'del') {
       if (!confirm(`¿Borrar «${c.name}» de Mis creaciones?`)) return;
       Store.set(s => { s.creations = s.creations.filter(x => x.id !== c.id); }, true);
       S.toast('Plato borrado'); renderCreations(); render();
+    } else if (isVariant(c)) {
+      S.RecipeSheet.open(c);   // las versiones de receta se editan en su ficha
     } else {
       const d = draft();
       if (d && d.id !== c.id && !(d.id && Store.get().creations.some(x => x.id === d.id)) && d.items.length && !confirm('¿Editar este plato? El plato en curso no está guardado.')) return;
@@ -583,17 +577,15 @@
       taller.addEventListener('keydown', onKey);
       creationsBox && creationsBox.addEventListener('click', onCreation);
       if (!draft()) L.stage = 1;
-      else if (!L.mounted) L.stage = 2;   // al abrir la app con un plato en curso, se retoma en «Asociar»
+      else if (!L.mounted) L.stage = 2;
       L.mounted = true;
       render(); renderCreations();
     },
-    /* Repinta tras cambios externos (despensa, lista…) sin perder el foco */
     refresh() {
       const a = document.activeElement;
       if (a && taller && taller.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) { renderCreations(); return; }
       render(); renderCreations();
     },
-    /* Desde el explorador: «＋ Al taller» */
     addFromExplorer(id) { startWith(id); },
     generateSteps, autoName, suggestions, proposal, portion
   };

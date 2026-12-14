@@ -33,12 +33,8 @@
   };
 
   /* ---------- Apariciones al hacer scroll ----------
-     Tres mecanismos, por orden:
-     1. IntersectionObserver (el normal).
-     2. Comprobación por posición en cada scroll, redimensionado y cambio de vista.
-     3. Red de seguridad: pasados unos segundos, todo lo que esté por encima
-        del borde inferior de la pantalla se revela aunque 1 y 2 fallen.
-     Así ningún contenido puede quedarse oculto en ningún navegador. */
+     1. IntersectionObserver. 2. Comprobación por posición en cada scroll.
+     3. Red de seguridad a los 2,5 s. Ningún contenido queda oculto. */
   const settle = el => {
     if (!el.matches('.rcard, .door')) return;
     const delay = reduce() ? 0 : 1250 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;
@@ -60,7 +56,7 @@
     $$('[data-reveal]:not(.in)').forEach(el => {
       const r = el.getBoundingClientRect();
       if (r.top < innerHeight * margin && r.bottom > 0) reveal(el);
-      else if (r.bottom <= 0) reveal(el); // ya se ha pasado de largo
+      else if (r.bottom <= 0) reveal(el);
     });
   }
   Fx.revealByRect = revealByRect;

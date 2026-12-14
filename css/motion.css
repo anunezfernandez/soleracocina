@@ -28,23 +28,18 @@ body.intro-on .hero { --start: 2.4s; }
 [data-reveal="up"] { transform: translateY(48px); }
 [data-reveal="left"] { transform: translateX(-60px); }
 [data-reveal="scale"] { transform: scale(.85); filter: blur(6px); }
-/* «clip»: el estado oculto NO usa clip-path. Chrome y Edge consideran invisible
-   (para IntersectionObserver) un elemento recortado al 100% y nunca lo revelaban.
+/* «clip»: el estado oculto NO usa clip-path (Chrome y Edge no lo detectaban como visible).
    El recorte se aplica solo como animación una vez revelado. */
 [data-reveal="clip"] { transform: translateY(30px); }
 [data-reveal].in { opacity: 1; transform: none; filter: none; }
 [data-reveal="clip"].in { animation: clipIn 1.1s var(--ease-out) backwards; animation-delay: calc(var(--stagger, 0) * 70ms); }
 
-/* Las tarjetas que se inclinan recuperan su transform 3D una vez aparecidas.
-   .settled se añade por JS al terminar la aparición para no perder el escalonado. */
 .rcard.in, .door.in { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 .rcard.settled { transition: transform .5s var(--ease-out), box-shadow .4s; transition-delay: 0s; }
 .door.settled { transition: transform .5s var(--ease-out), border-radius .8s var(--ease-out); transition-delay: 0s; }
 
-/* Parallax controlado por JS mediante --py */
 [data-speed] { transform: translate3d(0, var(--py, 0px), 0); will-change: transform; }
 
-/* Transiciones entre vistas (View Transitions API, si existe) */
 ::view-transition-old(root) { animation: vtOut .35s var(--ease-out) both; }
 ::view-transition-new(root) { animation: vtIn .55s var(--ease-out) both; }
 .view-enter { animation: vtIn .6s var(--ease-out); }
