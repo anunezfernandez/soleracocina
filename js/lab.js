@@ -12,6 +12,10 @@
    hueco y en el número que se quiera.
    El plato en curso se guarda solo (state.lab.draft) y las creaciones
    guardadas viven en state.creations (incluidas en la copia de seguridad).
+
+   El contenido de cada etapa tiene scroll propio (.t-stage), independiente
+   del de la página. Al repintar dentro de la misma etapa se conserva la
+   posición de ese scroll.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel;
@@ -19,7 +23,7 @@
   const CONCEPT = Object.fromEntries(S.labConcepts.map(c => [c.id, c]));
   const MAIN_SLOTS = ['proteina', 'base', 'verdura'];
 
-  const L = { stage: 1, q: '', addSlot: '', addQ: '', only: false, offsets: {}, editSteps: false };
+  const L = { stage: 1, q: '', addSlot: '', addQ: '', only: false, offsets: {}, editSteps: false, mounted: false };
   let root = null, taller = null, creationsBox = null;
 
   /* ---------- Utilidades del plato ---------- */
@@ -129,14 +133,14 @@
     }
     if (c === 'dulcesalado') {
       const sweetFam = ['dulces', 'frutas'];
-      const pool = [...new Set([...ids.flatMap(x => (S.ing[x]?.contrast || []).filter(y => sweetFam.includes(S.ing[y]?.fam))), 'miel', 'naranja', 'canela', 'fresa'])].filter(x => !ids.includes(x));
+      const pool = [...new Set([...ids.flatMap(x => (S.ing[x]?.contrast || []).filter(y => sweetFam.includes(S.ing[y]?.fam))), 'miel', 'naranja', 'canela', 'fresa'])].filter(x => !ids.includes(x) && S.ing[x]);
       const x = pick(pool, seed);
       if (!x) return { text: 'Ya tienes un contrapunto dulce en el plato.', actions: [] };
       return { text: `${N(x)} como contrapunto dulce: añádelo en poca cantidad al final y prueba antes de poner más. Debe sorprender sin tapar el plato.`, actions: [{ l: `＋ Añadir ${short(x)}`, act: 'add', id: x, slot: 'toque' }] };
     }
     if (c === 'adaptacion') {
       const [where, kit] = pick(Object.entries(S.labKits), seed);
-      const add = kit.filter(x => !ids.includes(x));
+      const add = kit.filter(x => !ids.includes(x) && S.ing[x]);
       return { text: `Lleva el plato a ${where}: ${listY(kit.map(short))}.${add.length ? '' : ' Ya tienes todos sus aromas.'}`, actions: add.length ? [{ l: `Aplicar cocina de ${where}`, act: 'kit', ids: add }] : [] };
     }
     if (c === 'deconstruccion') {
@@ -300,7 +304,7 @@
       list = searchIngs(q);
     } else {
       list = Object.values(S.ing).filter(i => has(i.id) && i.roles.some(r => MAIN_SLOTS.includes(r))).map(i => i.id).slice(0, 8);
-      if (list.length < 4) list = [...list, ...['pollo', 'garbanzos', 'salmon', 'berenjena', 'tofu', 'champinones'].filter(x => !list.includes(x))].slice(0, 8);
+      if (list.length < 4) list = [...list, ...['pollo', 'garbanzos', 'salmon', 'berenjena', 'tofu', 'champinones'].filter(x => S.ing[x] && !list.includes(x))].slice(0, 8);
     }
     if (!list.length) return '<span class="muted">Ningún ingrediente coincide.</span>';
     return list.map(id => `<button type="button" class="chip${inDish.includes(id) ? '" aria-pressed="true' : ''}" data-l="start" data-id="${esc(id)}" data-fk="start-${esc(id)}">${chipName(id)}</button>`).join('');
@@ -404,27 +408,46 @@
     const d = draft();
     if (!d && L.stage > 1) L.stage = 1;
     const fk = document.activeElement?.dataset?.fk;
+    // Scroll propio del taller: se conserva al repintar dentro de la misma etapa
+    const prev = $('.t-stage', taller);
+    const keep = !focusStage && prev && +prev.dataset.stage === L.stage ? prev.scrollTop : 0;
     const body = L.stage === 1 ? stage1(d) : L.stage === 2 ? stage2(d) : L.stage === 3 ? stage3(d) : stage4(d);
     taller.innerHTML = `<span class="eyebrow" style="color:var(--albero-2)">Taller creativo</span>
       <div class="t-top"><h2 style="color:#fff;margin:.4rem 0 1.2rem">Crea un plato</h2>${d ? '<button type="button" class="t-newbtn" data-l="new">↺ Nuevo plato</button>' : ''}</div>
-      ${tabsHTML(d)}<div class="t-stage">${body}</div>`;
-    if (focusStage) { const t = $('.t-title', taller); t && t.focus({ preventScroll: true }); taller.scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'start' }); }
+      ${tabsHTML(d)}<div class="t-stage" data-stage="${L.stage}" tabindex="-1" aria-label="Etapa ${L.stage}: ${stageNames[L.stage - 1]}">${body}</div>`;
+    const stageEl = $('.t-stage', taller);
+    stageEl.scrollTop = keep;
+    if (focusStage) {
+      const t = $('.t-title', taller); t && t.focus({ preventScroll: true });
+      // Solo se desplaza la página si la cabecera del taller no está a la vista
+      const r = taller.getBoundingClientRect();
+      if (r.top < 0 || r.top > innerHeight * .6) taller.scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'start' });
+    }
     else if (fk) { const el = taller.querySelector(`[data-fk="${CSS.escape(fk)}"]`); el && el.focus({ preventScroll: true }); }
-    if (L.addSlot && L.stage === 2) { const f = $('#fq', taller); if (f && fk?.startsWith('free-')) f.focus(); }
+    if (L.addSlot && L.stage === 2) { const f = $('#fq', taller); if (f && fk?.startsWith('free-')) f.focus({ preventScroll: true }); }
   }
   function go(stage) { L.stage = Math.min(4, Math.max(1, stage)); L.addSlot = ''; L.editSteps = false; render(true); }
 
   function renderCreations() {
     if (!creationsBox || !creationsBox.isConnected) return;
     const list = [...Store.get().creations].sort((a, b) => b.updated - a.updated);
+    const fa = document.activeElement, fkey = fa && creationsBox.contains(fa) && fa.dataset.c ? `[data-c="${fa.dataset.c}"][data-id="${fa.dataset.id}"]` : '';
     $('#ccount', root).textContent = list.length ? `${list.length} ${list.length === 1 ? 'plato' : 'platos'}` : '';
-    creationsBox.innerHTML = list.length ? list.map(c => `<article class="shelf t-creation">
+    creationsBox.innerHTML = list.length ? list.map(c => {
+      const miss = missingRows(c).length;
+      return `<article class="shelf t-creation">
         <h3>${esc(c.name)}</h3>
-        <p class="muted" style="margin:0 0 .6rem;font-size:.85rem">${'☀'.repeat(c.rating)}${c.rating ? ' · ' : ''}${new Date(c.updated).toLocaleDateString('es-ES')}${c.concept !== 'clasico' ? ' · ' + esc(CONCEPT[c.concept].name) : ''}</p>
+        <p class="muted" style="margin:0 0 .6rem;font-size:.85rem">${'☀'.repeat(c.rating)}${c.rating ? ' · ' : ''}${new Date(c.updated).toLocaleDateString('es-ES')}${c.concept !== 'clasico' ? ' · ' + esc(CONCEPT[c.concept].name) : ''} · ${c.serves} rac.</p>
         <div class="chips">${c.items.slice(0, 7).map(i => `<span class="chip tag ${has(i.id) ? '' : 'missing'}">${esc(N(i.id))}</span>`).join('')}${c.items.length > 7 ? `<span class="chip tag">+${c.items.length - 7}</span>` : ''}</div>
-        <div class="row" style="margin-top:1rem"><button type="button" class="btn small" data-c="open" data-id="${c.id}">Abrir</button><button type="button" class="btn small ghost" data-c="del" data-id="${c.id}" aria-label="Borrar ${esc(c.name)}">Borrar</button></div>
-      </article>`).join('')
+        <div class="row t-cactions">
+          <button type="button" class="btn small" data-c="list" data-id="${c.id}" ${miss ? '' : 'disabled'} aria-label="${miss ? `Añadir a la lista lo que falta para ${esc(c.name)} (${miss})` : `Tienes todo para ${esc(c.name)}`}">${miss ? `🧺 Añadir <span class="t-badge">${miss}</span>` : '✓ Tienes todo'}</button>
+          <button type="button" class="btn small soft" data-c="open" data-id="${c.id}" aria-label="Editar ${esc(c.name)}">Editar</button>
+          <button type="button" class="btn small ghost" data-c="del" data-id="${c.id}" aria-label="Borrar ${esc(c.name)}">Borrar</button>
+        </div>
+      </article>`;
+    }).join('')
       : `<div class="empty" style="grid-column:1/-1;padding:2rem 1rem"><span class="e">📓</span><p>Aún no has guardado ningún plato. Créalo en el taller y pulsa «Guardar en Mis creaciones».</p></div>`;
+    if (fkey) { const el = creationsBox.querySelector(fkey); el && !el.disabled && el.focus({ preventScroll: true }); }
   }
 
   /* ---------- Acciones ---------- */
@@ -463,10 +486,11 @@
     S.toast(isNew ? 'Guardado en Mis creaciones' : 'Cambios guardados');
     render(); renderCreations();
   }
-  function toList() {
-    const d = draft(); if (!d) return;
+  /* Lista de la compra: sirve para el plato en curso y para las creaciones guardadas */
+  function toList(d) {
+    if (!d) return;
     const miss = missingRows(d);
-    if (!miss.length) return;
+    if (!miss.length) { S.toast('Tienes todo lo necesario'); return; }
     const n = Store.addToList(miss.map(r => ({ id: r.id, qty: r.qty, unit: r.unit })), dishName(d));
     S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`);
   }
@@ -481,10 +505,10 @@
     else if (a === 'add') { addItem(id, b.dataset.slot); if (L.addSlot) { L.addQ = ''; render(); } }
     else if (a === 'remove') removeItem(id);
     else if (a === 'more') { L.offsets[b.dataset.slot] = (L.offsets[b.dataset.slot] || 0) + 1; render(); }
-    else if (a === 'free') { L.addSlot = L.addSlot === b.dataset.slot ? '' : b.dataset.slot; L.addQ = ''; render(); const f = $('#fq', taller); f && f.focus(); }
+    else if (a === 'free') { L.addSlot = L.addSlot === b.dataset.slot ? '' : b.dataset.slot; L.addQ = ''; render(); const f = $('#fq', taller); f && f.focus({ preventScroll: true }); }
     else if (a === 'profile') {
       const p = S.labProfiles.find(x => x.id === id), d = draft();
-      const add = p.ings.filter(x => !items(d).includes(x));
+      const add = p.ings.filter(x => !items(d).includes(x) && S.ing[x]);
       if (!add.length) { S.toast(`${p.name}: ya tienes todos sus ingredientes`); return; }
       update(x => add.forEach(i => x.items.push({ id: i, slot: slotOf(i) })));
       S.toast(`${p.name}: ${add.length} ${add.length === 1 ? 'ingrediente añadido' : 'ingredientes añadidos'}`);
@@ -502,12 +526,12 @@
     else if (a === 'autoname') update(x => { x.nameAuto = true; x.name = ''; });
     else if (a === 'editsteps') {
       if (L.editSteps) { L.editSteps = false; render(); }
-      else { if (!draft().steps) update(x => { x.steps = generateSteps(x); }, false); L.editSteps = true; render(); const t = $('#dsteps', taller); t && t.focus(); }
+      else { if (!draft().steps) update(x => { x.steps = generateSteps(x); }, false); L.editSteps = true; render(); const t = $('#dsteps', taller); t && t.focus({ preventScroll: true }); }
     }
     else if (a === 'resetsteps') { L.editSteps = false; update(x => { x.steps = null; }); }
     else if (a === 'rate') { const n = +b.dataset.n; update(x => { x.rating = x.rating === n ? n - 1 : n; }); }
     else if (a === 'save') save();
-    else if (a === 'list') toList();
+    else if (a === 'list') toList(draft());
   }
   function onInput(e) {
     const t = e.target;
@@ -534,13 +558,15 @@
   function onCreation(e) {
     const b = e.target.closest('[data-c]'); if (!b) return;
     const c = Store.get().creations.find(x => x.id === b.dataset.id); if (!c) return;
-    if (b.dataset.c === 'del') {
+    if (b.dataset.c === 'list') {
+      toList(c);
+    } else if (b.dataset.c === 'del') {
       if (!confirm(`¿Borrar «${c.name}» de Mis creaciones?`)) return;
       Store.set(s => { s.creations = s.creations.filter(x => x.id !== c.id); }, true);
       S.toast('Plato borrado'); renderCreations(); render();
     } else {
       const d = draft();
-      if (d && d.id !== c.id && !(d.id && Store.get().creations.some(x => x.id === d.id)) && d.items.length && !confirm('¿Abrir este plato? El plato en curso no está guardado.')) return;
+      if (d && d.id !== c.id && !(d.id && Store.get().creations.some(x => x.id === d.id)) && d.items.length && !confirm('¿Editar este plato? El plato en curso no está guardado.')) return;
       Store.set(s => { s.lab.draft = JSON.parse(JSON.stringify(c)); }, true);
       L.offsets = {}; L.editSteps = false; go(4);
     }
@@ -564,7 +590,7 @@
     /* Repinta tras cambios externos (despensa, lista…) sin perder el foco */
     refresh() {
       const a = document.activeElement;
-      if (a && taller && taller.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
+      if (a && taller && taller.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) { renderCreations(); return; }
       render(); renderCreations();
     },
     /* Desde el explorador: «＋ Al taller» */
