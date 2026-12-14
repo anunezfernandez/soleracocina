@@ -5,7 +5,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.3.0';
+  S.VERSION = '1.3.1';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -100,7 +100,8 @@
   /* ---------- Estado persistente ----------
      v1: despensa, utensilios, productos propios, favoritas, hechas, lista, tema
      v2: + preferencias alimentarias (diet) y selección del laboratorio (lab).
-         Los productos propios que ahora existen en el catálogo se fusionan. */
+         Los productos propios que ahora existen en el catálogo se fusionan.
+         Desde 1.3.1 los productos propios pueden tener categoría del mapa (fam). */
   const KEY = 'solera.state.v1';           // se mantiene el nombre para no perder datos
   const STATE_VERSION = 2;
   const BACKUP_FORMAT = 2;
@@ -108,7 +109,7 @@
     v: STATE_VERSION,
     pantry: Object.fromEntries(S.defaultPantry.map(id => [id, true])),
     tools: Object.fromEntries(S.tools.filter(t => t[2]).map(t => [t[0], true])),
-    custom: [],          // productos propios: {id, name, section}
+    custom: [],          // productos propios: {id, name, section, fam}
     favs: {}, done: {},
     list: [],            // {key, id, name, qty, unit, section, checked, from:[]}
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
@@ -160,7 +161,11 @@
     const remap = {};
     if (Array.isArray(raw.custom)) {
       const seen = new Set();
-      base.custom = raw.custom.filter(isObj).map(c => ({ id: str(c.id, 45), name: str(c.name, 60), section: S.sections.includes(c.section) ? c.section : 'Otros' }))
+      base.custom = raw.custom.filter(isObj).map(c => ({
+        id: str(c.id, 45), name: str(c.name, 60),
+        section: S.sections.includes(c.section) ? c.section : 'Otros',
+        fam: S.families[c.fam] ? c.fam : ''
+      }))
         .filter(c => {
           if (!/^x_[a-z0-9_]+$/.test(c.id) || !c.name || seen.has(c.id)) return false;
           seen.add(c.id);
@@ -264,7 +269,7 @@
       Store.set(s => {
         const it = s.list.find(x => x.key === key); if (!it) return;
         s.pantry[it.id] = true;
-        if (!S.ing[it.id] && !s.custom.some(c => c.id === it.id)) s.custom.push({ id: it.id, name: it.name, section: it.section });
+        if (!S.ing[it.id] && !s.custom.some(c => c.id === it.id)) s.custom.push({ id: it.id, name: it.name, section: it.section, fam: '' });
         s.list = s.list.filter(x => x.key !== key);
       });
     },

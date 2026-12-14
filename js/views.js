@@ -6,7 +6,11 @@
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
   const V = S.Views = {};
-  const ui = S.ui = { q: '', cats: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false };
+  const ui = S.ui = {
+    q: '', cats: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false,
+    mapQ: '', mapFam: '',   // filtros del mapa de ingredientes
+    kitQ: '', kitFam: ''    // filtros de Mi cocina
+  };
 
   const icon = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -15,6 +19,87 @@
   const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   const sunDeco = (hue = 38) => `<div class="deco" aria-hidden="true" style="background:radial-gradient(circle at 35% 30%, hsl(${hue} 90% 78%), hsl(${hue - 10} 80% 55%))"></div>`;
   const favLabel = (on, name) => `${on ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${name}`;
+
+  /* ---------- Filtros de ingredientes compartidos (Laboratorio y Mi cocina) ---------- */
+  const MINE = '__mine';   // categoría «Mis productos» (productos propios sin categoría)
+  const matches = (item, q) => !q || U.norm(item.name).includes(q) || (item.alias || []).some(a => U.norm(a).includes(q));
+
+  /* Desplegable estilizado: botón + lista de opciones (patrón listbox accesible).
+     opts: [{ value, label, hue, count, cls }] */
+  const ddDot = o => `<span class="dd-dot ${o.cls || ''}" style="--h:${o.hue ?? 38}" aria-hidden="true"></span>`;
+  function dropdownHTML(key, label, opts, value) {
+    const cur = opts.find(o => o.value === value) || opts[0];
+    return `<div class="dd" data-dd="${key}">
+      <span class="sr-only" id="${key}-lbl">${esc(label)}</span>
+      <button type="button" class="dd-btn" id="${key}-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="${key}-list" aria-labelledby="${key}-lbl ${key}-btn">
+        ${ddDot(cur)}<span class="dd-val"><small>Categoría</small><span data-dd-text>${esc(cur.label)}</span></span><span class="dd-chev" aria-hidden="true">▾</span>
+      </button>
+      <ul class="dd-list" id="${key}-list" role="listbox" tabindex="-1" aria-labelledby="${key}-lbl" hidden>
+        ${opts.map((o, i) => `<li class="dd-opt" role="option" id="${key}-o${i}" data-value="${esc(o.value)}" aria-selected="${o.value === cur.value}">${ddDot(o)}<span>${esc(o.label)}</span><small>${o.count}</small></li>`).join('')}
+      </ul>
+    </div>`;
+  }
+  function initDropdown(root, key, onChange) {
+    const el = $(`[data-dd="${key}"]`, root); if (!el) return;
+    const btn = $('.dd-btn', el), list = $('.dd-list', el), opts = $$('.dd-opt', list);
+    let active = Math.max(0, opts.findIndex(o => o.getAttribute('aria-selected') === 'true'));
+    let typed = '', typedAt = 0;
+    const setActive = i => {
+      active = Math.min(opts.length - 1, Math.max(0, i));
+      opts.forEach((o, n) => o.classList.toggle('active', n === active));
+      list.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    };
+    const open = () => {
+      el.classList.add('open'); list.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      setActive(opts.findIndex(o => o.getAttribute('aria-selected') === 'true'));
+      list.focus({ preventScroll: true });
+      // Si la lista queda por debajo del borde de la pantalla, se desplaza lo justo para verla
+      list.scrollIntoView({ block: 'nearest', behavior: S.Fx.reduce() ? 'auto' : 'smooth' });
+    };
+    const close = refocus => {
+      if (list.hidden) return;
+      el.classList.remove('open'); list.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      if (refocus) btn.focus({ preventScroll: true });
+    };
+    const choose = i => {
+      const o = opts[i];
+      opts.forEach(x => x.setAttribute('aria-selected', x === o));
+      $('[data-dd-text]', btn).textContent = $('span:nth-child(2)', o).textContent;
+      $('.dd-dot', btn).replaceWith($('.dd-dot', o).cloneNode(true));
+      close(true);
+      onChange(o.dataset.value);
+    };
+    btn.addEventListener('click', () => list.hidden ? open() : close(true));
+    btn.addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); open(); } });
+    list.addEventListener('keydown', e => {
+      const k = e.key;
+      if (k === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+      else if (k === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+      else if (k === 'Home') { e.preventDefault(); setActive(0); }
+      else if (k === 'End') { e.preventDefault(); setActive(opts.length - 1); }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(active); }
+      else if (k === 'Escape') { e.preventDefault(); close(true); }
+      else if (k === 'Tab') close(false);
+      else if (k.length === 1 && /\S/.test(k)) {
+        // Búsqueda por teclado: escribir las primeras letras salta a la opción
+        const now = Date.now(); typed = (now - typedAt < 700 ? typed : '') + U.norm(k); typedAt = now;
+        const start = typed.length === 1 ? active + 1 : active;
+        for (let n = 0; n < opts.length; n++) {
+          const i = (start + n) % opts.length;
+          if (U.norm($('span:nth-child(2)', opts[i]).textContent).startsWith(typed)) { setActive(i); break; }
+        }
+      }
+    });
+    list.addEventListener('click', e => { const o = e.target.closest('.dd-opt'); if (o) choose(opts.indexOf(o)); });
+    list.addEventListener('pointermove', e => { const o = e.target.closest('.dd-opt'); if (o) setActive(opts.indexOf(o)); });
+    list.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) close(false); });
+    const outside = e => {
+      if (!el.isConnected) { document.removeEventListener('pointerdown', outside); return; }
+      if (!el.contains(e.target)) close(false);
+    };
+    document.addEventListener('pointerdown', outside);
+  }
 
   /* ---------- Tarjeta de receta ----------
      still = true: la tarjeta aparece ya visible (sin animación de entrada).
@@ -287,13 +372,17 @@
   V.ingredientes = function () {
     const byFam = {};
     Object.values(S.ing).forEach(i => (byFam[i.fam] = byFam[i.fam] || []).push(i));
+    const fams = Object.entries(S.families).filter(([k]) => byFam[k]);
+    if (ui.mapFam && !byFam[ui.mapFam]) ui.mapFam = '';
+    const ddOpts = [{ value: '', label: 'Todas las categorías', cls: 'all', count: Object.keys(S.ing).length },
+      ...fams.map(([k, f]) => ({ value: k, label: f.name, hue: f.hue, count: byFam[k].length }))];
     return {
       title: 'Ingredientes',
       html: `
       <section class="page-hero"><div class="wrap">${sunDeco(90)}
         <span class="eyebrow">Mapa de sabores</span>
         <h1 data-reveal="up">Ingredientes y <em>laboratorio</em></h1>
-        <p data-reveal="up">Elige un ingrediente para ver con qué combina y con qué contrasta. Después usa el laboratorio para crear ideas propias, al modo en que se trabajaba en elBulli: asociar, cambiar técnica o textura, adaptar y deconstruir.</p>
+        <p data-reveal="up">En elBulli, Ferran Adrià y su equipo trabajaban la creatividad de forma sistemática: catalogaban productos, técnicas y conceptos y los cruzaban a propósito para encontrar platos nuevos. Esta sección aplica esa idea a tu cocina.</p>
       </div></section>
       <section class="wrap split even" style="padding-bottom:2rem">
         <div class="explorer" id="explorer" data-reveal="up" aria-live="polite"></div>
@@ -310,10 +399,16 @@
         </div>
       </section>
       <section class="section tiled" style="padding-top:3rem"><div class="wrap">
-        <div class="section-head"><div><span class="eyebrow">Mapa completo</span><h2>Todos los ingredientes</h2></div>
+        <div class="section-head" style="margin-bottom:1.4rem"><div><span class="eyebrow">Mapa completo</span><h2>Todos los ingredientes</h2></div></div>
+        <div class="filterbar" role="search" aria-label="Filtrar ingredientes">
+          <div class="search">${icon.search}<label class="sr-only" for="mq">Buscar ingrediente</label><input id="mq" class="input" type="search" placeholder="Buscar ingrediente…" value="${esc(ui.mapQ)}" autocomplete="off"></div>
+          ${dropdownHTML('mapFam', 'Filtrar por categoría', ddOpts, ui.mapFam)}
+        </div>
+        <div class="filterbar-meta"><p id="mcount" aria-live="polite"></p>
           <div class="legend"><span><span class="chip have" aria-pressed="true" style="pointer-events:none">verde</span> lo tienes</span><span><span class="chip star" style="pointer-events:none">★</span> básico recomendado</span></div></div>
-        ${Object.entries(S.families).filter(([k]) => byFam[k]).map(([k, f]) => `<div class="fam" style="--h:${f.hue}" data-reveal="up"><h3>${f.name}</h3><div class="chips">
+        ${fams.map(([k, f]) => `<div class="fam" data-fam="${k}" style="--h:${f.hue}" data-reveal="up"><h3>${f.name}</h3><div class="chips">
           ${byFam[k].map(i => `<button type="button" class="chip have ${i.star ? 'star' : ''}" data-explore="${i.id}" aria-pressed="${Store.has(i.id)}" title="${esc(i.flavor)}">${esc(i.name)}</button>`).join('')}</div></div>`).join('')}
+        <div class="empty" id="mempty" hidden><span class="e">🔍</span><p>Ningún ingrediente coincide. Prueba otra palabra o elige «Todas las categorías».</p></div>
       </div></section>`,
       mount(root) {
         const drawExplorer = () => {
@@ -326,6 +421,25 @@
             ${i.contrast.length ? `<span class="label">Contrasta con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.contrast.map(p => `<button type="button" class="chip missing" data-explore="${p}">${esc(N(p))}</button>`).join('')}</div>` : ''}
             ${rs.length ? `<span class="label">Recetas</span><div class="chips" style="margin-top:.5rem">${rs.slice(0, 8).map(r => `<button type="button" class="chip" data-open="${r.id}">${r.emoji} ${esc(r.name)}</button>`).join('')}</div>` : ''}`;
         };
+        /* Filtro del mapa: oculta chips y familias sin volver a pintar (conserva las animaciones) */
+        const filterMap = () => {
+          const q = U.norm(ui.mapQ); let total = 0;
+          $$('.fam[data-fam]', root).forEach(block => {
+            let n = 0;
+            const famOk = !ui.mapFam || block.dataset.fam === ui.mapFam;
+            $$('[data-explore]', block).forEach(c => {
+              const show = famOk && matches(S.ing[c.dataset.explore], q);
+              c.hidden = !show; if (show) n++;
+            });
+            block.hidden = !n; total += n;
+          });
+          $('#mcount', root).textContent = `${total} ${total === 1 ? 'ingrediente' : 'ingredientes'}${ui.mapFam ? ' en ' + S.families[ui.mapFam].name : ''}`;
+          $('#mempty', root).hidden = total > 0;
+          S.Fx.revealByRect();
+        };
+        $('#mq', root).addEventListener('input', U.debounce(e => { ui.mapQ = e.target.value; filterMap(); }, 120));
+        initDropdown(root, 'mapFam', v => { ui.mapFam = v; filterMap(); });
+
         const lm = $('#lm', root), lb = $('#lb', root);
         const showDesc = () => { $('#lmd', root).textContent = methods[lm.value].desc; };
         lm.addEventListener('change', showDesc); showDesc();
@@ -344,12 +458,15 @@
           if (x.closest('.fam')) $('#explorer', root).scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'center' });
         });
         drawExplorer();
+        filterMap();
         return () => { drawExplorer(); $$('.fam [data-explore]', root).forEach(b => b.setAttribute('aria-pressed', Store.has(b.dataset.explore))); };
       }
     };
   };
 
-  /* ================= MI COCINA ================= */
+  /* ================= MI COCINA =================
+     Misma disposición que el mapa de ingredientes: mismas categorías,
+     mismo orden y misma barra de filtros (búsqueda + desplegable). */
   V.cocina = function () {
     return {
       title: 'Mi cocina',
@@ -358,37 +475,68 @@
         <span class="eyebrow">Despensa, nevera y utensilios</span>
         <h1 data-reveal="up">Mi <em>cocina</em></h1>
         <p data-reveal="up">Marca lo que tienes. Las recetas, la lista de la compra y el laboratorio se ajustan a ello. Al comprar algo de la lista, se añade aquí solo.</p>
-        <div class="row" data-reveal="up" style="margin-top:1rem"><div class="search" style="flex:1;min-width:min(100%,240px)">${icon.search}<label class="sr-only" for="pq">Buscar en mi cocina</label><input id="pq" class="input" type="search" placeholder="Buscar producto…" autocomplete="off"></div></div>
       </div></section>
       <section class="wrap" style="padding-bottom:3rem">
-        <div class="legend" style="margin-bottom:1.4rem"><span>Pulsa para marcar o desmarcar.</span><span>★ básico recomendado</span><span id="pcount" aria-live="polite"></span></div>
+        <div class="filterbar" role="search" aria-label="Filtrar productos">
+          <div class="search">${icon.search}<label class="sr-only" for="pq">Buscar en mi cocina</label><input id="pq" class="input" type="search" placeholder="Buscar producto…" value="${esc(ui.kitQ)}" autocomplete="off"></div>
+          <div id="kitDD"></div>
+        </div>
+        <div class="filterbar-meta"><p id="pcount" aria-live="polite"></p>
+          <div class="legend"><span>Pulsa para marcar o desmarcar.</span><span>★ básico recomendado</span></div></div>
         <div class="grid" id="shelves" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));align-items:start"></div>
         <form class="shelf" id="addCustom" style="margin-top:1.4rem" data-reveal="up">
           <h3>Añadir un producto propio</h3>
-          <div class="row"><div class="field" style="flex:2;min-width:min(100%,200px)"><label for="cn">Nombre</label><input id="cn" class="input" maxlength="60" required placeholder="Ej.: queso de cabra"></div>
-          <div class="field" style="flex:1;min-width:min(100%,160px)"><label for="cs">Sección</label><select id="cs" class="input">${S.sections.map(s => `<option>${s}</option>`).join('')}</select></div>
-          <button class="btn" style="align-self:end">Añadir</button></div>
+          <div class="row" style="align-items:end">
+            <div class="field" style="flex:2;min-width:min(100%,200px)"><label for="cn">Nombre</label><input id="cn" class="input" maxlength="60" required placeholder="Ej.: queso de cabra"></div>
+            <div class="field" style="flex:1;min-width:min(100%,180px)"><label for="cf">Categoría</label><select id="cf" class="input"><option value="">Mis productos (sin categoría)</option>${Object.entries(S.families).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join('')}</select></div>
+            <div class="field" style="flex:1;min-width:min(100%,160px)"><label for="cs">Sección del súper</label><select id="cs" class="input">${S.sections.map(s => `<option>${s}</option>`).join('')}</select></div>
+            <button class="btn">Añadir</button></div>
         </form>
         <div class="shelf" style="margin-top:1.4rem" data-reveal="up"><h3>Utensilios <small id="tcount"></small></h3><div class="chips" id="toolChips"></div></div>
       </section>`,
       mount(root) {
+        const groups = () => {
+          const st = Store.get(), g = {};
+          Object.keys(S.families).forEach(k => { g[k] = []; });
+          g[MINE] = [];
+          Object.values(S.ing).forEach(i => g[i.fam].push({ ...i, custom: false }));
+          st.custom.forEach(c => (g[c.fam && g[c.fam] ? c.fam : MINE]).push({ ...c, custom: true }));
+          return g;
+        };
+        let ddKey = '';
+        const drawDropdown = g => {
+          const opts = [{ value: '', label: 'Todas las categorías', cls: 'all', count: Object.values(g).reduce((n, l) => n + l.length, 0) },
+            ...Object.entries(S.families).filter(([k]) => g[k].length).map(([k, f]) => ({ value: k, label: f.name, hue: f.hue, count: g[k].length }))];
+          if (g[MINE].length) opts.push({ value: MINE, label: 'Mis productos', cls: 'mine', count: g[MINE].length });
+          if (ui.kitFam && !opts.some(o => o.value === ui.kitFam)) ui.kitFam = '';
+          // Solo se vuelve a pintar si cambian las opciones (p. ej. al añadir un producto propio)
+          const key = opts.map(o => o.value + ':' + o.count).join('|') + '#' + ui.kitFam;
+          if (key === ddKey) return;
+          ddKey = key;
+          $('#kitDD', root).innerHTML = dropdownHTML('kitFam', 'Filtrar por categoría', opts, ui.kitFam);
+          initDropdown(root, 'kitFam', v => { ui.kitFam = v; draw(); });
+        };
         const draw = () => {
-          const st = Store.get(), q = U.norm($('#pq', root).value);
-          const items = [...Object.values(S.ing).map(i => ({ ...i, custom: false })), ...st.custom.map(c => ({ ...c, custom: true }))];
-          const html = S.sections.map(sec => {
-            const its = items.filter(i => i.section === sec && (!q || U.norm(i.name).includes(q) || (i.alias || []).some(a => U.norm(a).includes(q))));
+          const st = Store.get(), q = U.norm(ui.kitQ), g = groups();
+          drawDropdown(g);
+          const shelf = (key, name, hue, items, mine) => {
+            const its = items.filter(i => matches(i, q));
             if (!its.length) return '';
-            const have = its.filter(i => st.pantry[i.id]).length;
-            return `<div class="shelf"><h3>${sec}<small>${have}/${its.length}</small></h3><div class="chips">
+            const have = items.filter(i => st.pantry[i.id]).length;
+            return `<div class="shelf fam-shelf${mine ? ' mine' : ''}" style="--h:${hue}"><h3>${esc(name)}<small>${have}/${items.length}</small></h3><div class="chips">
               ${its.map(i => `<button type="button" class="chip have ${i.star ? 'star' : ''}" data-pantry="${esc(i.id)}" aria-pressed="${!!st.pantry[i.id]}">${esc(i.name)}</button>${i.custom ? `<button type="button" class="chip tag" data-rm-custom="${esc(i.id)}" aria-label="Eliminar ${esc(i.name)}" style="cursor:pointer">✕</button>` : ''}`).join('')}
             </div></div>`;
-          }).join('');
-          $('#shelves', root).innerHTML = html || '<p class="empty">Nada coincide con la búsqueda.</p>';
+          };
+          const html = [
+            ...Object.entries(S.families).filter(([k]) => !ui.kitFam || ui.kitFam === k).map(([k, f]) => shelf(k, f.name, f.hue, g[k], false)),
+            (!ui.kitFam || ui.kitFam === MINE) ? shelf(MINE, 'Mis productos', 38, g[MINE], true) : ''
+          ].join('');
+          $('#shelves', root).innerHTML = html || '<div class="empty" style="grid-column:1/-1"><span class="e">🔍</span><p>Nada coincide con la búsqueda. Prueba otra palabra o elige «Todas las categorías».</p></div>';
           $('#pcount', root).textContent = `${Object.values(st.pantry).filter(Boolean).length} productos marcados`;
           $('#toolChips', root).innerHTML = S.tools.map(([id, n]) => `<button type="button" class="chip have" data-tool="${id}" aria-pressed="${!!st.tools[id]}">${esc(n)}</button>`).join('');
           $('#tcount', root).textContent = `${S.tools.filter(t => st.tools[t[0]]).length}/${S.tools.length}`;
         };
-        $('#pq', root).addEventListener('input', U.debounce(draw, 120));
+        $('#pq', root).addEventListener('input', U.debounce(e => { ui.kitQ = e.target.value; draw(); }, 120));
         root.addEventListener('click', e => {
           const p = e.target.closest('[data-pantry]'), t = e.target.closest('[data-tool]'), rm = e.target.closest('[data-rm-custom]');
           if (p) Store.set(s => { s.pantry[p.dataset.pantry] = !s.pantry[p.dataset.pantry]; });
@@ -407,8 +555,9 @@
             $('#cn', root).value = ''; S.toast(`«${known.name}» ya existía: marcado en tu cocina`); return;
           }
           if (Store.get().custom.some(c => c.id === id)) { S.toast('Ese producto ya existe'); return; }
-          Store.set(s => { s.custom.push({ id, name, section: $('#cs', root).value }); s.pantry[id] = true; });
-          $('#cn', root).value = ''; S.toast(`«${name}» añadido a tu cocina`);
+          const fam = S.families[$('#cf', root).value] ? $('#cf', root).value : '';
+          Store.set(s => { s.custom.push({ id, name, section: $('#cs', root).value, fam }); s.pantry[id] = true; });
+          $('#cn', root).value = ''; S.toast(`«${name}» añadido a ${fam ? S.families[fam].name : 'Mis productos'}`);
         });
         draw();
         return draw;

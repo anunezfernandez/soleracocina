@@ -202,6 +202,10 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .shelf { background: var(--surface); border-radius: var(--r-lg); padding: 1.6rem; box-shadow: var(--shadow); min-width: 0; }
 .shelf h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .shelf h3 small { font: 500 .85rem var(--font-body); color: var(--text-2); }
+/* Estantería de una categoría del mapa: mismo indicador de color que en Laboratorio */
+.shelf.fam-shelf h3 { align-items: center; justify-content: flex-start; }
+.shelf.fam-shelf h3::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: var(--blob); background: hsl(var(--h) 65% 55%); }
+.shelf.fam-shelf h3 small { margin-left: auto; }
 @media (max-width: 600px) { .shelf { padding: 1.3rem; } }
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .9rem; color: var(--text-2); }
 .list-group { margin-bottom: 1.6rem; }
@@ -217,6 +221,44 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
 .row.end { justify-content: flex-end; }
 
+/* --- Barra de filtros de ingredientes (Laboratorio y Mi cocina) --- */
+.filterbar { position: relative; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: .9rem; align-items: center; margin-bottom: 1.2rem; }
+.filterbar .search .input { min-height: 56px; font-size: 1.05rem; }
+.filterbar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; margin-bottom: 1.8rem; }
+.filterbar-meta p { margin: 0; color: var(--text-2); font-size: .92rem; }
+@media (max-width: 680px) { .filterbar { grid-template-columns: minmax(0, 1fr); } }
+
+/* --- Desplegable estilizado (listbox accesible) --- */
+.dd { position: relative; min-width: 0; }
+.dd-btn { width: 100%; min-height: 56px; display: flex; align-items: center; gap: .7rem; padding: .55rem 1rem .55rem .7rem; cursor: pointer; text-align: left;
+  border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); box-shadow: var(--shadow); font-weight: 500;
+  transition: border-color .3s, border-radius .5s var(--ease-out), box-shadow .3s; }
+.dd-btn:hover { border-color: var(--accent); }
+.dd-btn:focus-visible { outline: none; border-color: var(--azulejo-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--azulejo-2) 22%, transparent); }
+.dd.open .dd-btn { border-radius: 28px 28px 14px 14px; border-color: var(--accent); }
+.dd-dot { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--blob); font-size: .9rem;
+  background: hsl(var(--h, 38) 65% 55%); animation: morph 10s ease-in-out infinite; }
+.dd-dot.all { background: radial-gradient(circle at 35% 30%, var(--albero-2), var(--naranja)); }
+.dd-dot.mine { background: var(--bg-2); border: 2px dashed var(--accent); }
+.dd-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-val small { display: block; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); line-height: 1.2; }
+.dd-chev { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-2); transition: transform .45s var(--ease-spring), background .3s; }
+.dd.open .dd-chev { transform: rotate(180deg); background: var(--accent); color: var(--accent-ink); }
+.dd-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + .5rem); max-height: min(360px, 60vh); overflow: auto; overscroll-behavior: contain;
+  padding: .45rem; border-radius: 22px 22px 30px 30px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+  transform-origin: top center; animation: ddIn .4s var(--ease-spring); scroll-margin-bottom: 1rem; }
+@media (max-width: 960px) { .dd-list { scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom)); } }
+.dd-list[hidden] { display: none; }
+.dd-list:focus { outline: none; }
+.dd-opt { display: flex; align-items: center; gap: .7rem; min-height: 44px; padding: .4rem .7rem .4rem .45rem; border-radius: 16px; cursor: pointer; transition: background .2s; }
+.dd-opt .dd-dot { width: 26px; height: 26px; animation: none; }
+.dd-opt span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-opt small { color: var(--text-2); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.dd-opt.active { background: var(--bg-2); }
+.dd-opt[aria-selected="true"] { font-weight: 600; color: var(--accent); }
+.dd-opt[aria-selected="true"]::after { content: "✓"; font-weight: 700; }
+@keyframes ddIn { from { opacity: 0; transform: translateY(-8px) scaleY(.92); } }
+
 /* --- Toast --- */
 .toast { position: fixed; left: 50%; bottom: 1.4rem; z-index: 120; translate: -50% 0; display: grid; gap: .5rem; pointer-events: none; width: max-content; max-width: calc(100% - 2rem); }
 .toast div { padding: .85rem 1.3rem; border-radius: 999px; background: var(--tinta); color: var(--azahar); box-shadow: var(--shadow-lg); font-weight: 500; animation: toastIn .6s var(--ease-spring); text-align: center; }
@@ -230,3 +272,5 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .cursor-sun.on { opacity: .85; }
 .cursor-sun.big { width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: .35; }
 @media (pointer: coarse) { .cursor-sun { display: none; } }
+.dd-list:focus-visible .dd-opt.active { outline: 2px solid var(--focus); outline-offset: -2px; }
+.shelf.fam-shelf.mine h3::before { background: var(--bg-2); border: 2px dashed var(--accent); }

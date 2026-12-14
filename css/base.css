@@ -109,6 +109,7 @@ a { color: inherit; }
 img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ul, ol { padding: 0; margin: 0; list-style: none; }
+[hidden] { display: none !important; }
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 10px; }
 ::selection { background: var(--albero-2); color: var(--tinta); }
