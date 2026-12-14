@@ -1,5 +1,19 @@
 # Cambios
 
+## v1.5.2 — Quitar pasos, utensilios en desplegable y vista de 2 o 4 columnas
+
+## Añadido
+- Quitar pasos en «✎ Editar» (✕ en cada paso). Los pasos originales se recuperan con «↺ Recuperar los pasos quitados»; su tiempo se descuenta de la cocción. La receta conserva al menos un paso.
+- Vista de Recetas en ordenador: cuadrícula de 2 o 4 columnas, con tarjetas compactas en la vista de 4. La elección se recuerda.
+
+## Cambiado
+- «Que use» pasa a ser un desplegable como «Con estos ingredientes», con los utensilios elegidos como chips.
+
+## Corregido
+- Editar un paso después de quitar otro podía modificar el paso equivocado.
+
+# Cambios
+
 ## v1.5.1 — Quitar opcionales, dificultad editable y filtro de dificultad
 
 ## Añadido
