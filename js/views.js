@@ -82,7 +82,6 @@
       else if (k === 'Escape') { e.preventDefault(); close(true); }
       else if (k === 'Tab') close(false);
       else if (k.length === 1 && /\S/.test(k)) {
-        // Búsqueda por teclado: escribir las primeras letras salta a la opción
         const now = Date.now(); typed = (now - typedAt < 700 ? typed : '') + U.norm(k); typedAt = now;
         const start = typed.length === 1 ? active + 1 : active;
         for (let n = 0; n < opts.length; n++) {
@@ -101,9 +100,7 @@
     document.addEventListener('pointerdown', outside);
   }
 
-  /* ---------- Tarjeta de receta ----------
-     still = true: la tarjeta aparece ya visible (sin animación de entrada).
-     Se usa al refrescar resultados para que no parpadeen. */
+  /* ---------- Tarjeta de receta ---------- */
   V.card = function (r, i = 0, still = false) {
     const st = Store.get(), miss = Store.missing(r), missT = Store.missingTools(r);
     const status = !miss.length && !missT.length ? '<span class="pill ok">✓ Puedes hacerla</span>'
@@ -121,7 +118,6 @@
     </article>`;
   };
 
-  /* Actualiza en el sitio todos los botones de favorita de una receta */
   V.syncFavs = function (id) {
     const on = !!Store.get().favs[id], r = S.recipe[id];
     $$(`[data-act="fav"][data-id="${CSS.escape(id)}"]`).forEach(b => {
@@ -192,7 +188,7 @@
           <div class="grid cards">
             <a class="door d1 tilt" href="#/recetas" data-reveal="clip" style="--stagger:0"><h3>Recetas</h3><p>Filtra por ingredientes, utensilios y tiempo. Cada ficha genera su lista de la compra.</p><span class="big" aria-hidden="true">🥘</span><span class="go" aria-hidden="true">→</span></a>
             <a class="door d2 tilt" href="#/tecnicas" data-reveal="clip" style="--stagger:1"><h3>Técnicas</h3><p>${S.techniques.length} técnicas con claves, errores habituales y recetas para practicarlas.</p><span class="big" aria-hidden="true">🔥</span><span class="go" aria-hidden="true">→</span></a>
-            <a class="door d3 tilt" href="#/ingredientes" data-reveal="clip" style="--stagger:2"><h3>Laboratorio</h3><p>Afinidades entre ${S.ingredients.length} ingredientes y seis métodos para crear platos nuevos.</p><span class="big" aria-hidden="true">🧪</span><span class="go" aria-hidden="true">→</span></a>
+            <a class="door d3 tilt" href="#/ingredientes" data-reveal="clip" style="--stagger:2"><h3>Laboratorio</h3><p>Afinidades entre ${S.ingredients.length} ingredientes y un taller para crear tus propios platos.</p><span class="big" aria-hidden="true">🧪</span><span class="go" aria-hidden="true">→</span></a>
           </div>
         </div>
       </section>
@@ -340,34 +336,11 @@
     };
   };
 
-  /* ================= INGREDIENTES + LABORATORIO ================= */
-  const pickOne = arr => arr[Math.floor(Math.random() * arr.length)];
-  const kits = {
-    'Andalucía': ['aceite', 'ajo', 'pimenton', 'vinagre'], 'Japón': ['soja', 'jengibre', 'sesamo', 'miel'],
-    'México': ['lima', 'cilantro', 'comino', 'guindilla'], 'India': ['curry', 'yogur', 'cilantro', 'jengibre'],
-    'Italia': ['queso_curado', 'albahaca', 'ajo', 'aceite'], 'Magreb': ['comino', 'canela', 'limon', 'pimenton']
-  };
+  /* ================= INGREDIENTES + LABORATORIO =================
+     Izquierda: explorador de cada ingrediente (sin cambios).
+     Derecha: taller creativo (js/lab.js).
+     Debajo: Mis creaciones y el mapa completo de ingredientes. */
   const N = id => Store.ingName(id);
-  const methods = {
-    asociacion: { name: 'Asociación', desc: 'Encadena afinidades: A combina con B, B con C.',
-      run(a) { const b = pickOne(S.ing[a].pairs) || 'aceite'; const c = pickOne(S.ing[b].pairs.filter(x => x !== a)) || 'limon'; const t = pickOne(S.techniques);
-        return { title: `${N(a)} · ${N(b)} · ${N(c)}`, text: `${N(a)} y ${N(b)} comparten afinidad, y ${N(c)} conecta con ${N(b)}. Cocina ${N(a)} con la técnica «${t.name}», acompaña con ${N(b)} y usa ${N(c)} como toque final.`, ings: [a, b, c], tech: t.id }; } },
-    tecnica: { name: 'Cambio de técnica', desc: 'Toma una receta conocida y cocina su ingrediente principal de otra forma.',
-      run(a) { const r = pickOne(S.recipes.filter(x => x.ings.some(i => i.id === a))) || pickOne(S.recipes); const from = S.tech[r.tech[0]] || S.tech.sofreir; const to = pickOne(S.techniques.filter(t => t.id !== from.id));
-        return { title: `${r.name}, pero con «${to.name}»`, text: `La receta original usa «${from.name}». Cambia ese paso por «${to.name}» y observa cómo varía la textura. ${to.keys[0]}`, ings: r.ings.slice(0, 4).map(i => i.id), tech: to.id, recipe: r.id }; } },
-    textura: { name: 'Cambio de textura', desc: 'Un mismo ingrediente en dos texturas en el plato.',
-      run(a) { const opts = [['en crema (triturado con aceite)', 'crujiente (airfryer o frito)'], ['confitado y tierno', 'en láminas crudas o tostadas'], ['en caldo o infusión', 'dorado a la plancha']]; const [x, y] = pickOne(opts);
-        return { title: `${N(a)} en dos texturas`, text: `Sirve ${N(a).toLowerCase()} ${x} y también ${y}. El contraste entre ambas texturas hace que el ingrediente resulte nuevo.`, ings: [a, ...S.ing[a].pairs.slice(0, 2)] }; } },
-    dulcesalado: { name: 'Dulce-salado', desc: 'Contrasta un ingrediente con su opuesto.',
-      run(a) { const sweet = ['dulces', 'frutas'].includes(S.ing[a].fam); const pool = sweet ? ['sal', 'jamon_serrano', 'queso_curado', 'aceite', 'pimienta'] : ['miel', 'naranja', 'chocolate', 'fresa', 'canela']; const b = pickOne(S.ing[a].contrast.filter(x => pool.includes(x))) || pickOne(pool);
-        return { title: `${N(a)} con ${N(b).toLowerCase()}`, text: `${sweet ? 'Lleva este dulce al terreno salado' : 'Busca el contrapunto dulce'}: combina ${N(a).toLowerCase()} con ${N(b).toLowerCase()} en poca cantidad. Prueba antes de añadir más; el contraste debe sorprender sin tapar el ingrediente principal.`, ings: [a, b] }; } },
-    adaptacion: { name: 'Adaptación', desc: 'Lleva una receta a otra cocina cambiando su aliño.',
-      run(a) { const r = pickOne(S.recipes.filter(x => x.ings.some(i => i.id === a))) || pickOne(S.recipes); const [where, kit] = pickOne(Object.entries(kits));
-        return { title: `${r.name} al estilo de ${where}`, text: `Mantén la base de la receta y sustituye su aliño por ${kit.map(N).map(s => s.toLowerCase()).join(', ')}. Ajusta las cantidades probando poco a poco.`, ings: kit, recipe: r.id }; } },
-    deconstruccion: { name: 'Deconstrucción', desc: 'Separa los elementos de un plato y sírvelos por partes.',
-      run(a) { const r = pickOne(S.recipes.filter(x => x.ings.some(i => i.id === a) && x.ings.length > 3)) || S.recipe.salmorejo; const parts = r.ings.filter(i => i.id !== 'sal').slice(0, 4);
-        return { title: `${r.name}, deconstruido`, text: `Prepara por separado ${parts.map(i => N(i.id).toLowerCase()).join(', ')}. Sirve cada elemento con su propia textura en el mismo plato, de modo que cada bocado reúna todos los sabores del original.`, ings: parts.map(i => i.id), recipe: r.id }; } }
-  };
 
   V.ingredientes = function () {
     const byFam = {};
@@ -384,19 +357,13 @@
         <h1 data-reveal="up">Ingredientes y <em>laboratorio</em></h1>
         <p data-reveal="up">En elBulli, Ferran Adrià y su equipo trabajaban la creatividad de forma sistemática: catalogaban productos, técnicas y conceptos y los cruzaban a propósito para encontrar platos nuevos. Esta sección aplica esa idea a tu cocina.</p>
       </div></section>
-      <section class="wrap split even" style="padding-bottom:2rem">
+      <section class="wrap split even lab-split" style="padding-bottom:2rem">
         <div class="explorer" id="explorer" data-reveal="up" aria-live="polite"></div>
-        <div class="lab" data-reveal="up">
-          <span class="eyebrow" style="color:var(--albero-2)">Laboratorio creativo</span>
-          <h2 style="color:#fff;margin-top:.4rem">Genera una idea</h2>
-          <div class="grid two">
-            <div class="field"><label for="lm">Método</label><select id="lm" class="input">${Object.entries(methods).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('')}</select></div>
-            <div class="field"><label for="lb">Ingrediente base</label><select id="lb" class="input"><option value="">Sorpréndeme</option>${Object.values(S.ing).filter(i => i.fam !== 'basicos').sort((a, b) => a.name.localeCompare(b.name, 'es')).map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div>
-          </div>
-          <p id="lmd" style="margin:.8rem 0 1rem;color:#D8E4F5"></p>
-          <button type="button" class="btn magnetic" id="gen" style="--bg-btn:var(--albero);--fg-btn:var(--tinta)">✺ Generar idea</button>
-          <div class="idea" id="idea" aria-live="polite"><p class="muted" style="margin:0">La idea aparecerá aquí.</p></div>
-        </div>
+        <div class="lab taller" id="taller" data-reveal="up" aria-label="Taller creativo"></div>
+      </section>
+      <section class="wrap" style="padding:1rem 0 3rem" aria-labelledby="ctitle">
+        <div class="section-head" style="margin-bottom:1.4rem"><div><span class="eyebrow">Tu cuaderno</span><h2 id="ctitle">Mis creaciones</h2></div><p id="ccount" class="muted"></p></div>
+        <div class="grid" id="creations" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start"></div>
       </section>
       <section class="section tiled" style="padding-top:3rem"><div class="wrap">
         <div class="section-head" style="margin-bottom:1.4rem"><div><span class="eyebrow">Mapa completo</span><h2>Todos los ingredientes</h2></div></div>
@@ -417,11 +384,11 @@
           $('#explorer', root).innerHTML = `
             <div class="row" style="justify-content:space-between"><span class="center">${esc(i.name)}</span><span class="pill ${Store.has(i.id) ? 'ok' : 'warn'}">${Store.has(i.id) ? 'Lo tienes' : 'No lo tienes'}</span></div>
             <p class="muted" style="margin:1rem 0">${esc(i.flavor)} · ${esc(S.families[i.fam].name)}</p>
+            <button type="button" class="btn small soft" data-to-lab="${i.id}" style="margin-bottom:1.2rem">＋ Al taller</button><br>
             <span class="label">Combina con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.pairs.map(p => `<button type="button" class="chip" data-explore="${p}">${esc(N(p))}</button>`).join('') || '<span class="muted">Todo</span>'}</div>
             ${i.contrast.length ? `<span class="label">Contrasta con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.contrast.map(p => `<button type="button" class="chip missing" data-explore="${p}">${esc(N(p))}</button>`).join('')}</div>` : ''}
             ${rs.length ? `<span class="label">Recetas</span><div class="chips" style="margin-top:.5rem">${rs.slice(0, 8).map(r => `<button type="button" class="chip" data-open="${r.id}">${r.emoji} ${esc(r.name)}</button>`).join('')}</div>` : ''}`;
         };
-        /* Filtro del mapa: oculta chips y familias sin volver a pintar (conserva las animaciones) */
         const filterMap = () => {
           const q = U.norm(ui.mapQ); let total = 0;
           $$('.fam[data-fam]', root).forEach(block => {
@@ -440,33 +407,22 @@
         $('#mq', root).addEventListener('input', U.debounce(e => { ui.mapQ = e.target.value; filterMap(); }, 120));
         initDropdown(root, 'mapFam', v => { ui.mapFam = v; filterMap(); });
 
-        const lm = $('#lm', root), lb = $('#lb', root);
-        const showDesc = () => { $('#lmd', root).textContent = methods[lm.value].desc; };
-        lm.addEventListener('change', showDesc); showDesc();
-        $('#gen', root).addEventListener('click', () => {
-          const base = lb.value || pickOne(Object.values(S.ing).filter(i => i.fam !== 'basicos')).id;
-          const idea = methods[lm.value].run(base);
-          const box = $('#idea', root);
-          box.classList.remove('new'); void box.offsetWidth; box.classList.add('new');
-          box.innerHTML = `<span class="label">${methods[lm.value].name}</span><h3>${esc(idea.title)}</h3><p>${esc(idea.text)}</p>
-            <div class="chips">${[...new Set(idea.ings)].map(id => `<span class="chip tag ${Store.has(id) ? '' : 'missing'}">${Store.has(id) ? '✓' : '+'} ${esc(N(id))}</span>`).join('')}</div>
-            <div class="row" style="margin-top:1rem">${idea.recipe ? `<button type="button" class="btn small" data-open="${idea.recipe}">Ver receta base</button>` : ''}${idea.tech ? `<a class="btn small soft" href="#/tecnicas/${idea.tech}">Ver técnica</a>` : ''}</div>`;
-        });
         root.addEventListener('click', e => {
+          const lab = e.target.closest('[data-to-lab]');
+          if (lab) { S.Lab.addFromExplorer(lab.dataset.toLab); return; }
           const x = e.target.closest('[data-explore]'); if (!x) return;
           ui.explore = x.dataset.explore; drawExplorer();
           if (x.closest('.fam')) $('#explorer', root).scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'center' });
         });
         drawExplorer();
         filterMap();
-        return () => { drawExplorer(); $$('.fam [data-explore]', root).forEach(b => b.setAttribute('aria-pressed', Store.has(b.dataset.explore))); };
+        S.Lab.mount(root);
+        return () => { drawExplorer(); $$('.fam [data-explore]', root).forEach(b => b.setAttribute('aria-pressed', Store.has(b.dataset.explore))); S.Lab.refresh(); };
       }
     };
   };
 
-  /* ================= MI COCINA =================
-     Misma disposición que el mapa de ingredientes: mismas categorías,
-     mismo orden y misma barra de filtros (búsqueda + desplegable). */
+  /* ================= MI COCINA ================= */
   V.cocina = function () {
     return {
       title: 'Mi cocina',
@@ -509,7 +465,6 @@
             ...Object.entries(S.families).filter(([k]) => g[k].length).map(([k, f]) => ({ value: k, label: f.name, hue: f.hue, count: g[k].length }))];
           if (g[MINE].length) opts.push({ value: MINE, label: 'Mis productos', cls: 'mine', count: g[MINE].length });
           if (ui.kitFam && !opts.some(o => o.value === ui.kitFam)) ui.kitFam = '';
-          // Solo se vuelve a pintar si cambian las opciones (p. ej. al añadir un producto propio)
           const key = opts.map(o => o.value + ':' + o.count).join('|') + '#' + ui.kitFam;
           if (key === ddKey) return;
           ddKey = key;
@@ -541,7 +496,17 @@
           const p = e.target.closest('[data-pantry]'), t = e.target.closest('[data-tool]'), rm = e.target.closest('[data-rm-custom]');
           if (p) Store.set(s => { s.pantry[p.dataset.pantry] = !s.pantry[p.dataset.pantry]; });
           if (t) Store.set(s => { s.tools[t.dataset.tool] = !s.tools[t.dataset.tool]; });
-          if (rm) Store.set(s => { s.custom = s.custom.filter(c => c.id !== rm.dataset.rmCustom); delete s.pantry[rm.dataset.rmCustom]; });
+          if (rm) {
+            const id = rm.dataset.rmCustom, st = Store.get();
+            const used = [st.lab.draft, ...st.creations].filter(d => d && d.items.some(i => i.id === id)).length;
+            if (used && !confirm(`Este producto aparece en ${used} ${used === 1 ? 'plato' : 'platos'} del laboratorio y se quitará de ellos. ¿Eliminarlo?`)) return;
+            Store.set(s => {
+              s.custom = s.custom.filter(c => c.id !== id); delete s.pantry[id];
+              [s.lab.draft, ...s.creations].forEach(d => { if (d) d.items = d.items.filter(i => i.id !== id); });
+              if (s.lab.draft && !s.lab.draft.items.length) s.lab.draft = null;
+              s.creations = s.creations.filter(d => d.items.length);
+            });
+          }
         });
         $('#addCustom', root).addEventListener('submit', e => {
           e.preventDefault();
@@ -550,7 +515,6 @@
           if (id === 'x_') { S.toast('Escribe un nombre válido'); return; }
           const known = Store.findByName(name);
           if (known) {
-            // Ya existe (por nombre o sinónimo): se marca como disponible en lugar de duplicarlo
             Store.set(s => { s.pantry[known.id] = true; });
             $('#cn', root).value = ''; S.toast(`«${known.name}» ya existía: marcado en tu cocina`); return;
           }
@@ -573,7 +537,7 @@
       <section class="page-hero"><div class="wrap">${sunDeco(40)}
         <span class="eyebrow">Al mercado</span>
         <h1 data-reveal="up">Lista de la <em>compra</em></h1>
-        <p data-reveal="up">Se completa desde las recetas, descontando lo que ya tienes, y se ordena por secciones del súper. Marca lo que compres y pasará a tu cocina.</p>
+        <p data-reveal="up">Se completa desde las recetas y el laboratorio, descontando lo que ya tienes, y se ordena por secciones del súper. Marca lo que compres y pasará a tu cocina.</p>
       </div></section>
       <section class="wrap split aside-right" style="padding-bottom:3rem">
         <div>
@@ -642,14 +606,14 @@
         <p data-reveal="up">Solera guarda todo en el almacenamiento local de este navegador. No hay servidor ni cuenta. Los datos se mantienen aunque cierres el navegador o apagues el ordenador, siempre que abras la app desde la misma dirección y con el mismo navegador.</p>
       </div></section>
       <section class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));padding-bottom:3rem;align-items:start">
-        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Descarga un archivo con tu despensa, favoritas, recetas hechas y lista. Sirve para pasar los datos a otro navegador u ordenador.</p>
+        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Un único archivo con todo: despensa, productos propios, favoritas, recetas hechas, lista de la compra y tus creaciones del laboratorio. Sirve para pasar los datos a otro navegador u ordenador.</p>
           <div class="row"><button type="button" class="btn" id="exp">Exportar copia</button><label class="btn soft" for="imp" tabindex="0">Importar copia</label><input type="file" id="imp" accept="application/json,.json" class="sr-only"></div>
           <p class="muted" style="font-size:.85rem;margin-top:1rem">Última modificación: ${new Date(st.updated).toLocaleString('es-ES')}</p></div>
         <div class="shelf" data-reveal="up" style="--stagger:1"><h3>Apariencia</h3>
           <div class="field"><label for="th">Tema</label><select id="th" class="input"><option value="auto">Automático (sistema)</option><option value="light">Día</option><option value="dark">Noche andaluza</option></select></div>
           <label class="toggle" style="margin-top:1rem"><input type="checkbox" id="rm" ${st.motion === 'reduce' ? 'checked' : ''}> Reducir animaciones</label>
           <p class="muted" style="font-size:.85rem;margin-top:.8rem">Si tu sistema tiene activado «reducir movimiento», Solera lo respeta automáticamente.</p></div>
-        <div class="shelf" data-reveal="up" style="--stagger:2"><h3>Empezar de cero</h3><p class="muted">Borra todos los datos guardados y vuelve a la configuración inicial. Exporta antes una copia si quieres conservarlos.</p>
+        <div class="shelf" data-reveal="up" style="--stagger:2"><h3>Empezar de cero</h3><p class="muted">Borra todos los datos guardados, incluidas tus creaciones, y vuelve a la configuración inicial. Exporta antes una copia si quieres conservarlos.</p>
           <button type="button" class="btn ghost" id="rst">Restablecer</button></div>
       </section>
       <p class="wrap muted" style="font-size:.85rem;padding-bottom:1rem">Solera v${S.VERSION} · Si encuentras un error, indica esta versión al comunicarlo.</p>`,
@@ -662,25 +626,22 @@
         $('#imp', root).addEventListener('change', async e => {
           const f = e.target.files[0]; e.target.value = '';
           if (!f) return;
-          if (f.size > 2e6) { S.toast('El archivo es demasiado grande'); return; }
+          if (f.size > 4e6) { S.toast('El archivo es demasiado grande'); return; }
           let parsed;
           try { parsed = Store.parseBackup(await f.text()); }
           catch (err) { S.toast(err.message || 'El archivo no es una copia válida de Solera'); return; }
           const s = parsed.summary;
           const when = s.exported && !isNaN(s.exported) ? ` del ${s.exported.toLocaleDateString('es-ES')}` : '';
-          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
+          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones del laboratorio\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
           if (!ok) return;
           Store.applyBackup(parsed.state); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render();
         });
-        $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
+        $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera, incluidas tus creaciones?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
       }
     };
   };
 
-  /* ================= FICHA DE RECETA (diálogo) =================
-     La ficha se pinta una vez al abrirla. Los cambios posteriores
-     (raciones, favorita, hecha, lista) se actualizan en el sitio,
-     de modo que los temporizadores y los pasos tachados se conservan. */
+  /* ================= FICHA DE RECETA (diálogo) ================= */
   let timers = [];
   const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
 

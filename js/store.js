@@ -1,11 +1,12 @@
 /* ==========================================================
    Solera · Utilidades, relaciones entre ingredientes y persistencia local
    Los datos se guardan en localStorage del navegador: sobreviven a cerrar
-   el navegador y apagar el equipo. Copia de seguridad exportable en JSON.
+   el navegador y apagar el equipo. Copia de seguridad exportable en JSON
+   (un único archivo con todo: despensa, lista, favoritas, creaciones…).
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.3.1';
+  S.VERSION = '1.4.0';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -43,7 +44,8 @@
       shelf: raw.shelf ?? 365, pack: raw.pack || null, eq: raw.eq || {}, alias: raw.alias || []
     };
   });
-  // Afinidades simétricas: si A combina con B, B combina con A
+  // Afinidades adicionales (data/lab.js) y simetría: si A combina con B, B combina con A
+  (S.pairsExtra || []).forEach(([a, b]) => { if (S.ing[a] && S.ing[b] && !S.ing[a].pairs.includes(b)) S.ing[a].pairs.push(b); });
   Object.values(S.ing).forEach(i => i.pairs.forEach(p => { const o = S.ing[p]; if (o && !o.pairs.includes(i.id)) o.pairs.push(i.id); }));
   S.tool = Object.fromEntries(S.tools.map(([id, name]) => [id, name]));
   S.tech = Object.fromEntries(S.techniques.map(t => [t.id, t]));
@@ -55,24 +57,25 @@
   const nameIndex = new Map();
   Object.values(S.ing).forEach(i => [i.name, ...i.alias].forEach(n => { const k = U.norm(n); if (k && !nameIndex.has(k)) nameIndex.set(k, i.id); }));
 
-  /* ---------- Relaciones entre ingredientes ----------
-     Capa de consulta sobre los datos. La usarán el laboratorio, las
-     sustituciones en recetas, las restricciones alimentarias y los menús. */
+  /* ---------- Relaciones entre ingredientes ---------- */
   const Rel = S.Rel = {
-    /* Sustitutos definidos, primero los directos */
     subs(id) { return (S.ing[id]?.subs || []).filter(s => S.ing[s.to]).sort((a, b) => (a.fit === 'directa' ? 0 : 1) - (b.fit === 'directa' ? 0 : 1)); },
-    /* Mismo grupo culinario (relacionados, no necesariamente intercambiables) */
     sameGroup(id) { const g = S.ing[id]?.group; return g ? Object.values(S.ing).filter(i => i.group === g && i.id !== id).map(i => i.id) : []; },
     byRole(role) { return Object.values(S.ing).filter(i => i.roles.includes(role)).map(i => i.id); },
     byGroup(group) { return Object.values(S.ing).filter(i => i.group === group).map(i => i.id); },
-    /* Alérgenos de un ingrediente: los que contiene, los posibles y si depende de la marca */
+    /* ¿Combinan? 2 = afinidad directa, 1 = comparten afinidades, 0 = nada, -1 = contraste */
+    affinity(a, b) {
+      const A = S.ing[a], B = S.ing[b];
+      if (!A || !B || a === b) return 0;
+      if (A.pairs.includes(b)) return 2;
+      if (A.contrast.includes(b) || B.contrast.includes(a)) return -1;
+      return A.pairs.some(p => B.pairs.includes(p)) ? 1 : 0;
+    },
     allergens(id) {
       const i = S.ing[id];
-      if (!i) return { contains: [], may: [], compound: true, unknown: true }; // producto propio: sin datos
+      if (!i) return { contains: [], may: [], compound: true, unknown: true };
       return { contains: [...i.al], may: [...i.may], compound: i.compound, unknown: false };
     },
-    /* Resumen de alérgenos de una receta.
-       unknown = ingredientes sin datos; compound = ingredientes cuya etiqueta hay que revisar */
     recipeAllergens(r) {
       const contains = new Set(), may = new Set(), compound = [], unknown = [];
       r.ings.forEach(({ id }) => {
@@ -84,7 +87,6 @@
       contains.forEach(x => may.delete(x));
       return { contains: [...contains], may: [...may], compound, unknown };
     },
-    /* Convierte una cantidad a la unidad del envase. null si no hay equivalencia */
     toPackUnit(id, qty, unit) {
       const i = S.ing[id];
       if (!i || !i.pack) return null;
@@ -99,12 +101,11 @@
 
   /* ---------- Estado persistente ----------
      v1: despensa, utensilios, productos propios, favoritas, hechas, lista, tema
-     v2: + preferencias alimentarias (diet) y selección del laboratorio (lab).
-         Los productos propios que ahora existen en el catálogo se fusionan.
-         Desde 1.3.1 los productos propios pueden tener categoría del mapa (fam). */
+     v2: + preferencias alimentarias (diet) y laboratorio
+     v3: + plato en construcción del taller (lab.draft) y creaciones guardadas */
   const KEY = 'solera.state.v1';           // se mantiene el nombre para no perder datos
-  const STATE_VERSION = 2;
-  const BACKUP_FORMAT = 2;
+  const STATE_VERSION = 3;
+  const BACKUP_FORMAT = 3;
   const fresh = () => ({
     v: STATE_VERSION,
     pantry: Object.fromEntries(S.defaultPantry.map(id => [id, true])),
@@ -113,7 +114,8 @@
     favs: {}, done: {},
     list: [],            // {key, id, name, qty, unit, section, checked, from:[]}
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
-    lab: { selected: [] },
+    lab: { draft: null },
+    creations: [],       // platos creados en el taller
     theme: 'auto', motion: 'auto',
     updated: Date.now()
   });
@@ -122,10 +124,7 @@
   const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
-  /* Une un producto a la lista evitando duplicados.
-     Mismo producto y misma unidad → se suman.
-     Unidades distintas con equivalencia conocida → se suman en la unidad del envase.
-     Si uno de los dos no tiene cantidad (añadido a mano) → se fusionan en uno. */
+  /* Une un producto a la lista evitando duplicados */
   function mergeInto(list, item) {
     const same = list.filter(x => !x.checked && x.id === item.id);
     let ex = same.find(x => x.unit === item.unit || !x.qty || !item.qty);
@@ -148,16 +147,43 @@
 
   const findByName = name => { const id = nameIndex.get(U.norm(name)); return id ? S.ing[id] : null; };
 
-  /* Valida, normaliza y migra cualquier estado (guardado o importado).
-     Todo lo desconocido o mal formado se descarta. */
+  /* Plato del taller: valida cada campo y descarta lo desconocido */
+  const SLOT_IDS = new Set((S.labSlots || []).map(s => s.id));
+  const CONCEPT_IDS = new Set((S.labConcepts || []).map(c => c.id));
+  function sanitizeDish(raw, knownIng) {
+    if (!isObj(raw) || !Array.isArray(raw.items)) return null;
+    const seen = new Set();
+    const items = raw.items.slice(0, 40).filter(isObj).map(it => ({ id: str(it.id, 45), slot: str(it.slot, 20) }))
+      .filter(it => knownIng(it.id) && SLOT_IDS.has(it.slot) && !seen.has(it.id) && seen.add(it.id));
+    if (!items.length) return null;
+    const tech = {};
+    if (isObj(raw.tech)) Object.entries(raw.tech).forEach(([k, v]) => { if (seen.has(k) && (v === '' || S.tech[v])) tech[k] = v; });
+    const cdata = {};
+    if (isObj(raw.cdata)) {
+      ['target', 'add', 'alt', 'kit'].forEach(k => { if (typeof raw.cdata[k] === 'string') cdata[k] = str(raw.cdata[k], 45); });
+      if (Number.isFinite(raw.cdata.seed)) cdata.seed = Math.abs(Math.floor(raw.cdata.seed)) % 1e6;
+    }
+    const id = /^c_[a-z0-9]+$/.test(raw.id || '') ? raw.id : '';
+    return {
+      id, items, tech,
+      name: str(raw.name, 80), nameAuto: raw.nameAuto !== false,
+      concept: CONCEPT_IDS.has(raw.concept) ? raw.concept : 'clasico', cdata,
+      serves: Number.isFinite(+raw.serves) ? Math.min(20, Math.max(1, Math.round(+raw.serves))) : 2,
+      steps: Array.isArray(raw.steps) ? raw.steps.map(s => str(s, 400)).filter(Boolean).slice(0, 30) : null,
+      notes: str(raw.notes, 2000),
+      rating: Number.isFinite(+raw.rating) ? Math.min(5, Math.max(0, Math.round(+raw.rating))) : 0,
+      created: Number.isFinite(raw.created) ? raw.created : Date.now(),
+      updated: Number.isFinite(raw.updated) ? raw.updated : Date.now()
+    };
+  }
+
+  /* Valida, normaliza y migra cualquier estado (guardado o importado). */
   function sanitize(raw) {
     const base = fresh();
     if (!isObj(raw)) return base;
     const recipeIds = new Set(S.recipes.map(r => r.id));
     const toolIds = new Set(S.tools.map(t => t[0]));
 
-    /* Productos propios. Migración v1 → v2: si un producto propio coincide
-       con un ingrediente del catálogo (p. ej. «Espinacas»), se usa el del catálogo. */
     const remap = {};
     if (Array.isArray(raw.custom)) {
       const seen = new Set();
@@ -199,15 +225,28 @@
       });
     }
 
-    /* v2: preferencias alimentarias y laboratorio */
     if (isObj(raw.diet)) {
       const alKeys = new Set(Object.keys(S.allergens));
       const ingList = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(knownIng))] : [];
       const alOrIng = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(x => alKeys.has(x) || knownIng(x)))] : [];
       base.diet = { allergies: alOrIng(raw.diet.allergies), intolerances: alOrIng(raw.diet.intolerances), disliked: ingList(raw.diet.disliked), liked: ingList(raw.diet.liked) };
     }
-    if (isObj(raw.lab) && Array.isArray(raw.lab.selected)) {
-      base.lab.selected = [...new Set(raw.lab.selected.map(x => fix(str(x, 45))).filter(knownIng))].slice(0, 12);
+
+    /* v3: taller y creaciones. Los ids de ingredientes se corrigen con fix(). */
+    const fixDish = d => isObj(d) && Array.isArray(d.items)
+      ? { ...d, items: d.items.map(it => isObj(it) ? { ...it, id: fix(str(it.id, 45)) } : it),
+          tech: isObj(d.tech) ? Object.fromEntries(Object.entries(d.tech).map(([k, v]) => [fix(k), v])) : {} }
+      : d;
+    if (isObj(raw.lab)) base.lab.draft = sanitizeDish(fixDish(raw.lab.draft), knownIng);
+    if (Array.isArray(raw.creations)) {
+      const ids = new Set();
+      raw.creations.slice(0, 200).forEach(c => {
+        const d = sanitizeDish(fixDish(c), knownIng);
+        if (!d) return;
+        if (!d.id || ids.has(d.id)) d.id = 'c_' + (Date.now() + ids.size).toString(36) + Math.random().toString(36).slice(2, 6);
+        if (!d.name) d.name = 'Plato sin nombre';
+        ids.add(d.id); base.creations.push(d);
+      });
     }
 
     if (['auto', 'light', 'dark'].includes(raw.theme)) base.theme = raw.theme;
@@ -230,7 +269,6 @@
 
   const Store = S.Store = {
     get: () => state,
-    /* silent = true guarda sin avisar a las vistas (cambios que la interfaz ya refleja por sí misma) */
     set(mutator, silent) { mutator(state); state.updated = Date.now(); persist(); if (!silent) emit(); },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
@@ -238,23 +276,30 @@
     hasTool: id => !!state.tools[id],
     ingName: id => S.ing[id]?.name || state.custom.find(c => c.id === id)?.name || id,
     findByName: name => findByName(name),
+    knownIng: id => !!S.ing[id] || state.custom.some(c => c.id === id),
+    sanitizeDish: d => sanitizeDish(d, Store.knownIng),
 
     missing(r) { return r.ings.filter(i => i.id !== 'sal' && !state.pantry[i.id]); },
     missingTools(r) { return r.tools.filter(t => !state.tools[t]); },
     canMake(r) { return !Store.missing(r).length && !Store.missingTools(r).length; },
 
-    addRecipeToList(r, serves) {
-      const k = serves / r.serves;
+    /* Añade productos a la lista: entries = [{id, qty, unit}] */
+    addToList(entries, from) {
       let added = 0;
       Store.set(s => {
-        Store.missing(r).forEach(i => {
-          mergeInto(s.list, { key: i.id + '|' + i.unit, id: i.id, name: Store.ingName(i.id), qty: i.qty * k, unit: i.unit, section: S.ing[i.id]?.section || 'Otros', checked: false, from: [r.name] });
+        entries.forEach(i => {
+          const custom = s.custom.find(c => c.id === i.id);
+          mergeInto(s.list, { key: i.id + '|' + (i.unit || ''), id: i.id, name: Store.ingName(i.id), qty: i.qty || 0, unit: i.qty ? (i.unit || '') : '',
+            section: S.ing[i.id]?.section || custom?.section || 'Otros', checked: false, from: from ? [from] : [] });
           added++;
         });
       });
       return added;
     },
-    /* Devuelve 'added', 'exists' o false */
+    addRecipeToList(r, serves) {
+      const k = serves / r.serves;
+      return Store.addToList(Store.missing(r).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit })), r.name);
+    },
     addManual(name) {
       const clean = String(name).trim().slice(0, 60);
       if (!clean) return false;
@@ -282,8 +327,7 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
-    /* Lee y valida una copia sin aplicarla. Lanza error si no es válida.
-       Acepta copias de formato 1 (v0.x) y 2 (v1.3 en adelante). */
+    /* Acepta copias de formato 1, 2 y 3. Rechaza las de versiones futuras. */
     parseBackup(text) {
       let data;
       try { data = JSON.parse(text); } catch (_) { throw new Error('El archivo no es un JSON válido.'); }
@@ -295,7 +339,7 @@
         summary: {
           exported: data.exported ? new Date(data.exported) : null,
           pantry: Object.keys(clean.pantry).length, list: clean.list.length,
-          favs: Object.keys(clean.favs).length, custom: clean.custom.length
+          favs: Object.keys(clean.favs).length, custom: clean.custom.length, creations: clean.creations.length
         }
       };
     },
@@ -303,12 +347,10 @@
     reset() { state = fresh(); persist(); emit(); }
   };
 
-  // Sincroniza si la app está abierta en dos pestañas
   window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
     try { state = sanitize(JSON.parse(e.newValue)); emit(); } catch (_) { }
   });
 
-  // Pide al navegador almacenamiento persistente (evita borrados automáticos)
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 })();

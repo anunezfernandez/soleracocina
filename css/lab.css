@@ -1,0 +1,100 @@
+/* ==========================================================
+   Solera · Taller creativo del laboratorio
+   Reutiliza el panel azul (.lab), las tarjetas crema (.idea), chips,
+   botones, stepper y lista de pasos existentes. Aquí solo se añade
+   la disposición propia del taller.
+   ========================================================== */
+
+/* En escritorio, el explorador acompaña al taller mientras este crece */
+@media (min-width: 901px) {
+  .lab-split .explorer { position: sticky; top: calc(var(--header-h) + 1rem); }
+}
+
+/* --- Etapas --- */
+.t-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-bottom: 1.2rem; counter-reset: none; }
+.t-step { width: 100%; display: flex; align-items: center; gap: .55rem; min-height: 48px; padding: .4rem .6rem .4rem .4rem; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); color: #F4EADB; font-weight: 500; font-size: .88rem; text-align: left;
+  transition: background .3s, border-color .3s, transform .4s var(--ease-spring); }
+.t-step:hover:not([disabled]) { background: rgba(255, 255, 255, .14); transform: translateY(-2px); }
+.t-step[disabled] { opacity: .45; cursor: not-allowed; }
+.t-num { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--blob); font: 600 1rem var(--font-display);
+  background: rgba(255, 255, 255, .14); }
+.t-step.past .t-num { background: var(--aceituna-2); color: #1b2408; }
+.t-step.on { background: var(--albero); border-color: var(--albero); color: var(--tinta); }
+.t-step.on .t-num { background: var(--azahar); color: var(--almagra); animation: morph 10s ease-in-out infinite; }
+.t-lbl { min-width: 0; line-height: 1.15; }
+@media (max-width: 1100px) and (min-width: 901px), (max-width: 560px) {
+  .t-step { flex-direction: column; gap: .25rem; padding: .45rem .2rem; border-radius: 22px; text-align: center; font-size: .74rem; }
+}
+
+/* --- Tarjeta crema del taller: paleta clara fija también en tema oscuro --- */
+.t-card { --surface: #FFFDF8; --bg-2: #F1E4CE; --text: #2A1C13; --text-2: #5C4636; --line: rgba(42, 28, 19, .16);
+  --accent: #A43B26; --accent-ink: #FFF7EC; --ok: #56662A; --surface-2: #F1E4CE;
+  padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 28px 64px 28px 64px; background: #F4EADB; color: var(--text);
+  animation: ideaIn .7s var(--ease-spring); }
+.t-card .muted { color: var(--text-2); }
+.t-card .label { color: var(--text-2); }
+.t-card .btn.soft::before { background: #E6D5BA; }
+.lab .t-card .input { background: #FFFDF8; border-color: var(--line); color: var(--text); }
+.lab .t-card label { color: var(--text-2); }
+.t-title { margin: 0 0 .4rem; color: var(--almagra); font-size: clamp(1.4rem, 2.4vw, 1.8rem); }
+.t-title:focus { outline: none; }
+.t-sub { margin: 1.6rem 0 .7rem; font-size: 1.15rem; }
+.t-headrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; }
+.t-hint { margin: .5rem 0 0; font-size: .82rem; color: var(--text-2); }
+.t-note { margin: .8rem 0; padding: .7rem 1rem; border-radius: 16px; background: rgba(233, 112, 42, .12); color: var(--tinta); font-size: .9rem; }
+.t-search .input { min-height: 54px; font-size: 1rem; box-shadow: none; }
+.t-resume { margin-top: 1.4rem; padding: 1rem 1.1rem; border-radius: 20px; background: var(--bg-2); display: grid; gap: .8rem; }
+.t-only { font-size: .9rem; }
+
+/* Marca «lo tienes» dentro de un chip */
+.chip .home { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.chip[aria-pressed="true"] .home { background: currentColor; }
+
+/* --- Huecos del plato --- */
+.t-slot { padding: 1rem 0 1.1rem; border-top: 1.5px dashed var(--line); }
+.t-slot:first-of-type { margin-top: .6rem; }
+.t-slot header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin-bottom: .6rem; }
+.t-slot h4 { margin: 0; font-size: 1.08rem; flex: 1; min-width: 10ch; }
+.t-ico { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--blob); background: var(--albero-2); font-size: 1.05rem; }
+.t-rec { font-size: .78rem; font-weight: 600; padding: .2rem .65rem; border-radius: 999px; background: var(--bg-2); color: var(--text-2); }
+.t-rec.ok { background: var(--ok); color: #fff; }
+.t-rec.over { background: rgba(226, 161, 58, .25); color: var(--tinta); }
+.t-picked { margin-bottom: .5rem; }
+.t-sugs .chip.sug { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.t-sugs .chip.sug:hover { border-style: solid; }
+.t-more { background: transparent; border-color: transparent; color: var(--accent); font-weight: 600; }
+.t-more:hover { background: var(--bg-2); border-color: transparent; }
+.t-none { font-size: .88rem; align-self: center; }
+.t-free { margin-top: .7rem; display: grid; gap: .6rem; padding: .8rem; border-radius: 18px; background: var(--bg-2); animation: ddIn .35s var(--ease-spring); }
+.t-free .input { min-height: 46px; }
+.t-profiles { margin-top: .9rem; display: grid; gap: .5rem; }
+
+/* --- Técnica y concepto --- */
+.t-techs { display: grid; gap: .6rem; margin-top: .8rem; }
+.t-tech { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: .4rem .8rem; align-items: center; padding: .6rem .8rem; border-radius: 18px; background: var(--surface); }
+.t-tech select.input { min-height: 44px; padding: .5rem .8rem; }
+.t-link { font-size: .85rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+@media (max-width: 560px) { .t-tech { grid-template-columns: minmax(0, 1fr) auto; } .t-tech select { grid-column: 1 / -1; grid-row: 2; } }
+.t-concept { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 20px 40px 20px 40px; background: var(--surface); display: grid; gap: .8rem; }
+.t-concept-desc { margin: 0; color: var(--text-2); font-size: .92rem; }
+
+/* --- Ficha --- */
+.t-namerow { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.t-namerow .input { flex: 1; min-width: min(100%, 220px); font: 600 1.15rem var(--font-display); }
+.t-card .ing-list li.no { color: #B4511C; }
+.t-steplist { margin-top: .7rem; }
+.t-steplist li { background: var(--surface); }
+.t-steplist li b { color: var(--almagra); }
+.t-area { min-height: 0; resize: vertical; line-height: 1.5; font-size: .95rem; }
+.t-rating { display: flex; gap: .3rem; margin: .5rem 0 .7rem; }
+.t-rating button { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; font-size: 1.2rem; color: #C9B79C;
+  transition: transform .35s var(--ease-spring), color .2s, background .2s; }
+.t-rating button[aria-pressed="true"] { color: var(--albero); background: #FFF3D6; border-color: var(--albero); }
+.t-rating button:hover { transform: scale(1.12) rotate(-12deg); }
+
+/* --- Mis creaciones --- */
+.t-creation h3 { font-size: 1.25rem; margin-bottom: .3rem; display: block; }
+.t-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
+.t-newbtn { border: 1.5px solid rgba(255, 255, 255, .3); background: transparent; color: #F4EADB; border-radius: 999px; padding: .4rem .9rem; min-height: 40px; cursor: pointer; font-weight: 500; transition: background .3s; }
+.t-newbtn:hover { background: rgba(255, 255, 255, .12); }
