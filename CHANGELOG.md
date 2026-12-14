@@ -101,12 +101,12 @@ Fase 2b. El laboratorio pasa de generar ideas sueltas a construir platos complet
 ### Corregido
 - En móvil, el menú inferior saltaba a la parte superior al hacer scroll.
 
-## v0.2.2 — Ajustes
+## v1.2.2 — Ajustes
 - Las tarjetas de «Tres caminos» no aparecían en Chrome y Edge.
 - Red de seguridad para que ninguna animación de entrada deje contenido oculto.
 - Aviso «¡Estamos cocinando algo nuevo!» bajo el menú de navegación.
 
-## v0.2.0 — Estabilidad y responsive
+## v1.2.0 — Estabilidad y responsive
 - Correcciones de navegación, favoritas, temporizadores y lista de la compra.
 - Importación de copias con validación y confirmación.
 - Responsive: una columna en móvil, menú inferior con seis secciones, filtros plegables.
