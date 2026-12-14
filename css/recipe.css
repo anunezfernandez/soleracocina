@@ -66,6 +66,26 @@
 .rv-min small { color: var(--text-2); }
 .times .rv-changed b { color: var(--accent); }
 
+/* --- Dificultad: bolitas oscuras (nivel) y claras (resto) --- */
+.dots i { transition: background .3s, transform .35s var(--ease-spring); }
+.times .dots i { width: 9px; height: 9px; }
+/* En modo edición, la casilla de dificultad gana sitio para «−» y «+» */
+.times.editing { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); }
+.rv-diffctl { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 1.54rem; }
+.rv-diffctl button { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent);
+  font-weight: 700; line-height: 1; cursor: pointer; display: grid; place-items: center; transition: transform .3s var(--ease-spring), border-color .2s; }
+.rv-diffctl button:hover:not([disabled]) { border-color: var(--accent); transform: scale(1.12); }
+.rv-diffctl button[disabled] { opacity: .35; cursor: default; }
+.rv-diffctl .dots i.on { transform: scale(1.1); }
+@media (max-width: 760px) { .rv-diffctl button { width: 32px; height: 32px; } .times.editing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* --- Filtro de dificultad en Recetas --- */
+.diff-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
+.chip.diff-chip { flex-direction: column; justify-content: center; gap: .3rem; padding: .55rem .4rem .5rem; min-height: 58px; border-radius: 20px; text-align: center; }
+.chip.diff-chip .dots i { width: 8px; height: 8px; }
+.chip.diff-chip[aria-pressed="true"] .dots i { background: color-mix(in srgb, var(--accent-ink) 35%, transparent); }
+.chip.diff-chip[aria-pressed="true"] .dots i.on { background: var(--accent-ink); }
+
 /* --- Mis creaciones: origen de la creación --- */
 .rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
 .rv-origin .rv-link { text-transform: none; letter-spacing: 0; color: var(--accent); }

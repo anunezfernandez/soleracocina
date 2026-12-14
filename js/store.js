@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.5.0';
+  S.VERSION = '1.5.1';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -105,7 +105,7 @@
      v2: + preferencias alimentarias (diet) y laboratorio
      v3: + plato en construcción del taller (lab.draft) y creaciones guardadas
      Formato de copia 4 (v1.5.0): las creaciones pueden ser «versiones» de
-     recetas oficiales (kind: 'recipe'). */
+     recetas oficiales (kind: 'recipe'). Desde v1.5.1 guardan su dificultad. */
   const KEY = 'solera.state.v1';
   const STATE_VERSION = 3;
   const BACKUP_FORMAT = 4;
@@ -126,7 +126,7 @@
   const UNIT_ALIAS = { lomos: 'lomo', latas: 'lata' };
   const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-  const num = (v, min, max, def) => Number.isFinite(+v) ? Math.min(max, Math.max(min, +v)) : def;
+  const num = (v, min, max, def) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : def;
 
   function mergeInto(list, item) {
     const same = list.filter(x => !x.checked && x.id === item.id);
@@ -198,7 +198,8 @@
     return {
       id, kind: 'recipe', base, name: str(raw.name, 80) || (b.name ? b.name + ' (mi versión)' : 'Receta sin nombre'),
       serves: Math.round(num(raw.serves, 1, 20, b.serves || 2)),
-      emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', desc: b.desc || '', diff: b.diff || 1, hue: b.hue ?? 30,
+      emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', desc: b.desc || '', hue: b.hue ?? 30,
+      diff: Math.round(num(raw.diff, 1, 3, b.diff || 1)),   // dificultad propia de la versión (1 a 3)
       tools: (Array.isArray(raw.tools) ? raw.tools : b.tools || []).filter(t => S.tool[t]),
       tech: (Array.isArray(raw.tech) ? raw.tech : b.tech || []).filter(t => S.tech[t]),
       prep: Math.round(num(raw.prep, 0, 1440, b.prep || 0)), cook: Math.round(num(raw.cook, 0, 1440, b.cook || 0)), rest: Math.round(num(raw.rest, 0, 2880, b.rest || 0)),
@@ -311,8 +312,7 @@
     sanitizeDish: d => sanitizeDish(d, Store.knownIng),
     sanitizeVariant: d => sanitizeVariant(d, Store.knownIng),
 
-    /* Lo que falta para una receta o versión: solo ingredientes ESENCIALES.
-       Los opcionales no cuentan para «Puedes hacerla ya» ni «Faltan N». */
+    /* Lo que falta para una receta o versión: solo ingredientes ESENCIALES. */
     missing(r) { return r.ings.filter(i => i.id !== 'sal' && !i.opt && !state.pantry[i.id]); },
     missingTools(r) { return r.tools.filter(t => !state.tools[t]); },
     canMake(r) { return !Store.missing(r).length && !Store.missingTools(r).length; },

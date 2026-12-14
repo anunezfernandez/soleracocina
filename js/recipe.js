@@ -4,22 +4,25 @@
    Las recetas oficiales no se modifican. La ficha trabaja sobre una copia
    y registra las operaciones del usuario:
      subs      sustituciones { idOriginal: idSustituto }
-     removed   ingredientes esenciales quitados
+     removed   ingredientes quitados (esenciales u opcionales)
      added     ingredientes añadidos
      qtyEdit   cantidades editadas a mano
      stepEdit  pasos editados a mano · extraSteps pasos añadidos
+     diff      dificultad ajustada a mano (1 a 3)
    La versión resultante se calcula siempre desde el original (derive), así
    que «volver al original» deshace un cambio sin afectar a los demás.
 
    Qué NO es una modificación: cambiar raciones y marcar o desmarcar un
-   ingrediente opcional. Todo lo demás convierte la receta en «Tu versión»,
+   ingrediente opcional. Quitar un opcional del todo SÍ lo es: desaparece
+   de la versión guardada. Todo lo demás convierte la receta en «Tu versión»,
    que se guarda en Mis creaciones al pulsar «Guardar» o «Añadir a la lista».
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel;
   const N = id => Store.ingName(id);
   const shortOf = id => S.labShort[id] || N(id).toLowerCase();
-  const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+  const dotsHTML = n => `<span class="dots" role="img" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+  const DIFF_NAME = ['', 'fácil', 'media', 'difícil'];
   const clone = o => JSON.parse(JSON.stringify(o));
   const NO_SCALE = /marin|repos|enfr|precal|empap/i;   // pasos cuyo tiempo no depende del ingrediente
 
@@ -38,7 +41,7 @@
       hit = true;
       if (!a) return pre + capIf(w, nm);
       const l = a.toLowerCase();
-      let na = l === 'del' ? (art === 'el' ? 'del' : art ? 'de ' + art : 'de') : l === 'al' ? (art === 'el' ? 'al' : art ? 'a ' + art : 'a') : (art || a);
+      const na = l === 'del' ? (art === 'el' ? 'del' : art ? 'de ' + art : 'de') : l === 'al' ? (art === 'el' ? 'al' : art ? 'a ' + art : 'a') : (art || a);
       return `${pre}${capIf(a, na)} ${nm}`;
     });
     return { txt: out, hit };
@@ -61,12 +64,17 @@
   /* ---------- Estado de la ficha abierta ---------- */
   let ctx = null, timers = [];
   const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
-  const newOps = () => ({ subs: {}, removed: [], added: [], qtyEdit: {}, stepEdit: {}, extraSteps: [] });
+  const newOps = () => ({ subs: {}, removed: [], added: [], qtyEdit: {}, stepEdit: {}, extraSteps: [], diff: null });
 
   function fromRecipe(r) {
-    return { name: r.name, serves: r.serves, prep: r.prep, cook: r.cook, rest: r.rest, tools: [...r.tools], tech: [...r.tech],
+    return { name: r.name, serves: r.serves, prep: r.prep, cook: r.cook, rest: r.rest, diff: r.diff || 1, tools: [...r.tools], tech: [...r.tech],
       ings: r.ings.map(i => ({ id: i.id, qty: i.qty, unit: i.unit, opt: !!i.opt })), steps: r.steps.map(s => ({ txt: s.txt, min: s.min })) };
   }
+  function fromVariant(v) {
+    return { name: v.name, serves: v.serves, prep: v.prep, cook: v.cook, rest: v.rest, diff: v.diff || 1, tools: [...v.tools], tech: [...v.tech],
+      ings: v.ings.map(i => ({ id: i.id, qty: i.qty, unit: i.unit, opt: i.opt })), steps: v.steps.map(s => ({ txt: s.txt, min: s.min })) };
+  }
+  const curDiff = () => ctx.ops.diff ?? ctx.orig.diff;
 
   /* Versión actual = original + operaciones */
   function derive() {
@@ -104,7 +112,8 @@
   const isDirty = () => {
     const ops = ctx.ops;
     return Object.keys(ops.subs).length > 0 || ops.removed.length > 0 || ops.added.length > 0 || Object.keys(ops.qtyEdit).length > 0
-      || Object.keys(ops.stepEdit).length > 0 || ops.extraSteps.length > 0 || (ctx.creation && ctx.name !== ctx.orig.name);
+      || Object.keys(ops.stepEdit).length > 0 || ops.extraSteps.length > 0 || (ops.diff != null && ops.diff !== ctx.orig.diff)
+      || (ctx.creation && ctx.name !== ctx.orig.name);
   };
   const scale = () => ctx.serves / ctx.orig.serves;
 
@@ -115,7 +124,7 @@
     return Store.sanitizeVariant({
       id: prev ? prev.id : '', kind: 'recipe', base: b ? b.id : (prev?.base || ''),
       name: ctx.name.trim() || (b ? b.name + ' (mi versión)' : 'Mi versión'),
-      serves: ctx.serves, prep: ctx.orig.prep, cook: d.cook, rest: ctx.orig.rest, tools: ctx.orig.tools, tech: ctx.orig.tech,
+      serves: ctx.serves, prep: ctx.orig.prep, cook: d.cook, rest: ctx.orig.rest, diff: curDiff(), tools: ctx.orig.tools, tech: ctx.orig.tech,
       ings: d.ings.map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit, opt: i.opt, on: ctx.on[i.id] !== false })),
       steps: d.steps.map(s => ({ txt: s.txt, min: s.min })),
       notes: prev?.notes || '', rating: prev?.rating || 0, created: prev?.created || Date.now(), updated: Date.now()
@@ -136,16 +145,11 @@
     S.Lab && S.Lab.refresh && S.Lab.refresh();
     return v;
   }
-  function fromVariant(v) {
-    return { name: v.name, serves: v.serves, prep: v.prep, cook: v.cook, rest: v.rest, tools: [...v.tools], tech: [...v.tech],
-      ings: v.ings.map(i => ({ id: i.id, qty: i.qty, unit: i.unit, opt: i.opt })), steps: v.steps.map(s => ({ txt: s.txt, min: s.min })) };
-  }
 
   function toList() {
     if (isDirty() && !save()) return;
     const d = derive(), k = scale();
-    const v = { ings: d.ings };
-    const items = Store.toBuy(v, ctx.on).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit }));
+    const items = Store.toBuy({ ings: d.ings }, ctx.on).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit }));
     if (!items.length) { S.toast('Tienes todo lo necesario'); return; }
     const n = Store.addToList(items, ctx.name || ctx.orig.name);
     S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`);
@@ -174,10 +178,21 @@
       </div>` : ''}`;
   }
 
+  /* Dificultad: bolitas; en modo edición, con «−» y «+» (de 1 a 3) */
+  function diffHTML() {
+    const n = curDiff(), changed = ctx.ops.diff != null && ctx.ops.diff !== ctx.orig.diff;
+    if (!ctx.edit) return `<div class="${changed ? 'rv-changed' : ''}"><b>${dotsHTML(n)}</b><small>dificultad${changed ? ' · ajustada' : ''}</small></div>`;
+    return `<div class="rv-diffbox${changed ? ' rv-changed' : ''}"><div class="rv-diffctl" role="group" aria-label="Dificultad">
+        <button type="button" data-r="diff" data-d="-1" aria-label="Bajar dificultad" ${n <= 1 ? 'disabled' : ''}>−</button>
+        ${dotsHTML(n)}
+        <button type="button" data-r="diff" data-d="1" aria-label="Subir dificultad" ${n >= 3 ? 'disabled' : ''}>+</button>
+      </div><small>dificultad${changed ? ' · ajustada' : ''}</small><span class="sr-only" aria-live="polite">Dificultad ${DIFF_NAME[n]}</span></div>`;
+  }
+
   function timesHTML(d) {
     const o = ctx.orig, changed = d.cook !== o.cook;
     return `<div><b>${o.prep}</b><small>min prep.</small></div><div class="${changed ? 'rv-changed' : ''}"><b>${d.cook}</b><small>min cocción${changed ? ' · ajustado' : ''}</small></div>
-      <div><b>${o.rest >= 60 ? Math.round(o.rest / 60) + ' h' : o.rest}</b><small>${o.rest >= 60 ? 'reposo' : 'min reposo'}</small></div><div><b>${dots(ctx.base?.diff || ctx.creation?.diff || 1)}</b><small>dificultad</small></div>`;
+      <div><b>${o.rest >= 60 ? Math.round(o.rest / 60) + ' h' : o.rest}</b><small>${o.rest >= 60 ? 'reposo' : 'min reposo'}</small></div>${diffHTML()}`;
   }
 
   function ingsHTML(d) {
@@ -196,7 +211,7 @@
           <span class="rv-name">${esc(N(i.id))}${have ? '' : '<span class="sr-only"> (no lo tienes)</span>'}${i.opt ? ' <span class="rv-tag">opcional</span>' : ''}${i.added ? ' <span class="rv-tag new">añadido</span>' : ''}</span>
           ${qty}
           ${hasSubs ? `<button type="button" class="rv-swap" data-r="swap" data-id="${esc(origId)}" aria-expanded="${ctx.openSub === origId}" aria-label="Sustituir ${esc(N(i.id))}" title="Sustituir">⇄</button>` : ''}
-          ${ctx.edit && (!i.opt || i.added) ? `<button type="button" class="rv-swap rv-del" data-r="${i.added ? 'unadd' : 'remove'}" data-id="${esc(i.added ? i.id : origId)}" aria-label="Quitar ${esc(N(i.id))}">✕</button>` : ''}
+          ${ctx.edit ? `<button type="button" class="rv-swap rv-del" data-r="${i.added ? 'unadd' : 'remove'}" data-id="${esc(i.added ? i.id : origId)}" aria-label="Quitar ${esc(N(i.id))} de la receta" title="Quitar de la receta">✕</button>` : ''}
         </div>
         ${i.from ? `<p class="rv-subnote">⇄ En lugar de ${esc(N(i.from).toLowerCase())}${i.note ? ' · ' + esc(i.note) : ''}</p>` : ''}
         ${ctx.openSub === origId ? subPanelHTML(origId, i) : ''}
@@ -205,7 +220,7 @@
   }
   function removedHTML() {
     if (!ctx.ops.removed.length) return '';
-    return `<li class="rv-removed"><span class="muted">Quitados:</span> ${ctx.ops.removed.map(id => `<button type="button" class="chip tag rv-restore" data-r="restore" data-id="${esc(id)}">↺ ${esc(N(id))}</button>`).join(' ')}</li>`;
+    return `<li class="rv-removed"><span class="muted">Quitados:</span> ${ctx.ops.removed.map(id => `<button type="button" class="chip tag rv-restore" data-r="restore" data-id="${esc(id)}" aria-label="Recuperar ${esc(N(id))}">↺ ${esc(N(id))}</button>`).join(' ')}</li>`;
   }
   function subPanelHTML(origId, cur) {
     const inRecipe = new Set(derive().ings.map(x => x.id));
@@ -279,7 +294,8 @@
   function renderHead() { const h = $('[data-rv=head]', dlg()); if (h) h.innerHTML = headHTML(); }
   function renderIngs() {
     const d = derive(), box = dlg();
-    $('[data-rv=times]', box).innerHTML = timesHTML(d);
+    const times = $('[data-rv=times]', box);
+    times.innerHTML = timesHTML(d); times.classList.toggle('editing', ctx.edit);
     $('[data-rv=serves]', box).textContent = `${ctx.serves} rac.`;
     $('[data-rv=ings]', box).innerHTML = ingsHTML(d);
     $('[data-rv=add]', box).innerHTML = addBoxHTML();
@@ -311,7 +327,7 @@
             </div></div>
           <ul class="ing-list rv-list" data-rv="ings"></ul>
           <div data-rv="add"></div>
-          <p class="muted rv-legend">⇄ = admite sustitución · Los opcionales no cuentan para «Puedes hacerla ya»; si los desmarcas, no se añaden a la lista.</p>
+          <p class="muted rv-legend">⇄ = admite sustitución · Los opcionales no cuentan para «Puedes hacerla ya»; si los desmarcas, no se añaden a la lista. En «✎ Editar» puedes quitar cualquier ingrediente de la receta.</p>
           <h3 style="margin-top:1.6rem">Utensilios</h3>
           <div class="chips" data-rv="tools"></div>
           ${ctx.orig.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${ctx.orig.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-r="leave">${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
@@ -339,10 +355,24 @@
       if (a === 'base') { if (!confirmLeave()) return; open(ctx.base.id); return; }
       if (a === 'serves') { ctx.serves = Math.min(20, Math.max(1, ctx.serves + +b.dataset.d)); renderIngs(); renderActions(); return; }
       if (a === 'edit') { ctx.edit = !ctx.edit; ctx.addQ = ''; renderIngs(); renderSteps(); return; }
+      if (a === 'diff') {
+        const n = Math.min(3, Math.max(1, curDiff() + +b.dataset.d));
+        ctx.ops.diff = n === ctx.orig.diff ? null : n;
+        changed(false);
+        const nb = $(`[data-r=diff][data-d="${b.dataset.d}"]`, box);
+        (nb && !nb.disabled ? nb : $('[data-r=diff]:not([disabled])', box))?.focus();
+        return;
+      }
       if (a === 'swap') { ctx.openSub = ctx.openSub === id ? '' : id; renderIngs(); const p = $('.rv-panel', box); p && p.scrollIntoView({ block: 'nearest' }); return; }
       if (a === 'sub') { ctx.ops.subs[id] = b.dataset.to; delete ctx.ops.qtyEdit[b.dataset.to]; ctx.openSub = ''; changed(); return; }
       if (a === 'revert') { const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; delete ctx.ops.qtyEdit[to]; ctx.openSub = ''; changed(); return; }
-      if (a === 'remove') { if (!ctx.ops.removed.includes(id)) ctx.ops.removed.push(id); delete ctx.ops.subs[id]; changed(); return; }
+      if (a === 'remove') {
+        // Vale para esenciales y opcionales: un opcional quitado desaparece de la versión guardada
+        if (!ctx.ops.removed.includes(id)) ctx.ops.removed.push(id);
+        const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; if (to) delete ctx.ops.qtyEdit[to];
+        if (ctx.openSub === id) ctx.openSub = '';
+        changed(); return;
+      }
       if (a === 'restore') { ctx.ops.removed = ctx.ops.removed.filter(x => x !== id); changed(); return; }
       if (a === 'unadd') { ctx.ops.added = ctx.ops.added.filter(x => x.id !== id); delete ctx.ops.qtyEdit[id]; changed(false); return; }
       if (a === 'add') {
@@ -436,9 +466,6 @@
     document.body.classList.add('locked');
   }
 
-  /* Para Mis creaciones: lo que falta en casa de una versión guardada */
-  function variantToBuy(c) { return Store.toBuy(c); }
-
-  S.RecipeSheet = { open, variantToBuy, _swapWords: swapWords, _subQty: subQty };
+  S.RecipeSheet = { open, variantToBuy: c => Store.toBuy(c), _swapWords: swapWords, _subQty: subQty };
   S.Views.openRecipe = id => open(id);
 })();
