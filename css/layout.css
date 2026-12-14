@@ -52,6 +52,9 @@
   .nav .badge { top: 0; right: 0; }
   .top-actions { margin-left: auto; }
   body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* backdrop-filter convierte la cabecera en el contenedor de los elementos fijos:
+     el menú inferior saltaba arriba al hacer scroll. En móvil se usa un fondo opaco. */
+  .topbar.scrolled { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
 }
 @media (max-width: 380px) {
   .brand { font-size: 1.3rem; }

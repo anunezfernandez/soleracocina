@@ -376,7 +376,7 @@
           const st = Store.get(), q = U.norm($('#pq', root).value);
           const items = [...Object.values(S.ing).map(i => ({ ...i, custom: false })), ...st.custom.map(c => ({ ...c, custom: true }))];
           const html = S.sections.map(sec => {
-            const its = items.filter(i => i.section === sec && (!q || U.norm(i.name).includes(q)));
+            const its = items.filter(i => i.section === sec && (!q || U.norm(i.name).includes(q) || (i.alias || []).some(a => U.norm(a).includes(q))));
             if (!its.length) return '';
             const have = its.filter(i => st.pantry[i.id]).length;
             return `<div class="shelf"><h3>${sec}<small>${have}/${its.length}</small></h3><div class="chips">
@@ -400,7 +400,13 @@
           const name = $('#cn', root).value.trim().slice(0, 60); if (!name) return;
           const id = 'x_' + U.slug(name);
           if (id === 'x_') { S.toast('Escribe un nombre válido'); return; }
-          if (S.ing[id] || Object.values(S.ing).some(i => U.norm(i.name) === U.norm(name)) || Store.get().custom.some(c => c.id === id)) { S.toast('Ese producto ya existe'); return; }
+          const known = Store.findByName(name);
+          if (known) {
+            // Ya existe (por nombre o sinónimo): se marca como disponible en lugar de duplicarlo
+            Store.set(s => { s.pantry[known.id] = true; });
+            $('#cn', root).value = ''; S.toast(`«${known.name}» ya existía: marcado en tu cocina`); return;
+          }
+          if (Store.get().custom.some(c => c.id === id)) { S.toast('Ese producto ya existe'); return; }
           Store.set(s => { s.custom.push({ id, name, section: $('#cs', root).value }); s.pantry[id] = true; });
           $('#cn', root).value = ''; S.toast(`«${name}» añadido a tu cocina`);
         });
@@ -496,7 +502,8 @@
           <p class="muted" style="font-size:.85rem;margin-top:.8rem">Si tu sistema tiene activado «reducir movimiento», Solera lo respeta automáticamente.</p></div>
         <div class="shelf" data-reveal="up" style="--stagger:2"><h3>Empezar de cero</h3><p class="muted">Borra todos los datos guardados y vuelve a la configuración inicial. Exporta antes una copia si quieres conservarlos.</p>
           <button type="button" class="btn ghost" id="rst">Restablecer</button></div>
-      </section>`,
+      </section>
+      <p class="wrap muted" style="font-size:.85rem;padding-bottom:1rem">Solera v${S.VERSION} · Si encuentras un error, indica esta versión al comunicarlo.</p>`,
       mount(root) {
         $('#th', root).value = st.theme;
         $('#th', root).addEventListener('change', e => { Store.set(s => { s.theme = e.target.value; }, true); S.App.applyPrefs(); });
