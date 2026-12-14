@@ -26,14 +26,14 @@
 ### Corregido
 - En móvil, al hacer scroll, el menú inferior saltaba a la parte superior de la pantalla.
 
-## v0.2.2 — Ajustes
+## v1.2.2 — Ajustes
 - Las tarjetas de «Tres caminos» no aparecían en Chrome y Edge.
 - Red de seguridad para que ninguna animación de entrada deje contenido oculto.
 - Las tres tarjetas ocupan todo el ancho en escritorio.
 - Eliminado el contorno azul al cambiar de sección.
 - Aviso «¡Estamos cocinando algo nuevo!» bajo el menú de navegación.
 
-## v0.2.0 — Estabilidad y responsive
+## v1.2.0 — Estabilidad y responsive
 - Corregidos los enlaces internos, la inclinación 3D de tarjetas, favoritas en portada, temporizadores que se perdían en la ficha de receta, parpadeo de tarjetas y pastilla del menú.
 - Lista de la compra sin duplicados entre productos manuales y de recetas; unidades en plural.
 - Importación de copias con validación, resumen y confirmación.
