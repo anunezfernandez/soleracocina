@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.5.2';
+  S.VERSION = '1.5.4';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -50,7 +50,14 @@
   S.tech = Object.fromEntries(S.techniques.map(t => [t.id, t]));
   S.recipe = Object.fromEntries(S.recipes.map(r => [r.id, r]));
   const catHue = { primeros: 12, comidas: 28, cenas: 220, guarniciones: 80, postres: 340, desayunos: 42, meriendas: 18 };
-  S.recipes.forEach(r => { r.hue = catHue[r.cats[0]] ?? 30; r.total = r.prep + r.cook + r.rest; });
+  S.cuisines = S.cuisines || { diario: { name: 'De diario', icon: '🏠' } };
+  S.recipes.forEach(r => {
+    r.hue = catHue[r.cats[0]] ?? 30; r.total = r.prep + r.cook + r.rest;
+    r.cuisine = S.cuisines[(S.recipeCuisine || {})[r.id]] ? S.recipeCuisine[r.id] : 'diario';
+  });
+  /* Nombre del estilo de cocina y detalle de origen (oculto si es genérico) */
+  S.cuisineName = r => (S.cuisines[r && r.cuisine] || S.cuisines.diario).name;
+  S.originDetail = r => (r && r.origin && !(S.genericOrigins || []).includes(r.origin) ? r.origin : '');
 
   const nameIndex = new Map();
   Object.values(S.ing).forEach(i => [i.name, ...i.alias].forEach(n => { const k = U.norm(n); if (k && !nameIndex.has(k)) nameIndex.set(k, i.id); }));
@@ -199,7 +206,7 @@
     return {
       id, kind: 'recipe', base, name: str(raw.name, 80) || (b.name ? b.name + ' (mi versión)' : 'Receta sin nombre'),
       serves: Math.round(num(raw.serves, 1, 20, b.serves || 2)),
-      emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', desc: b.desc || '', hue: b.hue ?? 30,
+      emoji: b.emoji || '🍽️', cats: b.cats || [], origin: b.origin || '', cuisine: b.cuisine || 'diario', desc: b.desc || '', hue: b.hue ?? 30,
       diff: Math.round(num(raw.diff, 1, 3, b.diff || 1)),
       tools: (Array.isArray(raw.tools) ? raw.tools : b.tools || []).filter(t => S.tool[t]),
       tech: (Array.isArray(raw.tech) ? raw.tech : b.tech || []).filter(t => S.tech[t]),

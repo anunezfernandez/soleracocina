@@ -8,7 +8,7 @@
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
   const V = S.Views = {};
   const ui = S.ui = {
-    q: '', cats: new Set(), diffs: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false,
+    q: '', cats: new Set(), diffs: new Set(), cuis: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false,
     mapQ: '', mapFam: '', kitQ: '', kitFam: ''
   };
 
@@ -113,7 +113,7 @@
       <button class="fav" type="button" data-act="fav" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(favLabel(on, r.name))}">${on ? '❤️' : '🤍'}</button>
       <div class="body">
         <h3><button type="button" class="stretch" data-open="${r.id}">${esc(r.name)}</button></h3>
-        <div class="meta"><span>${esc(r.origin)}</span><span>${icon.clock} ${U.mins(r.prep + r.cook)}${r.rest ? ' + reposo' : ''}</span>${dots(r.diff)}</div>
+        <div class="meta"><span class="m-cui" title="${esc(S.cuisineName(r))}">${esc(S.cuisineName(r))}</span><span class="m-time">${icon.clock} ${U.mins(r.prep + r.cook)}${r.rest ? ' + reposo' : ''}</span><span class="m-diff">${dots(r.diff)}</span></div>
         <div class="chips">${r.cats.map(c => `<span class="chip tag">${S.categories[c]}</span>`).join('')}${st.done[r.id] ? '<span class="chip tag">Hecha ✓</span>' : ''}</div>
       </div>
     </article>`;
@@ -200,7 +200,7 @@
             <span class="eyebrow" data-reveal="left">Propuesta del día</span>
             <h2 data-reveal="up">${esc(pick.name)}</h2>
             <p class="muted" data-reveal="up">${esc(pick.desc)}</p>
-            <div class="row" data-reveal="up"><button type="button" class="btn magnetic" data-open="${pick.id}">Ver receta <span class="arrow" aria-hidden="true">→</span></button><span class="muted">${U.mins(pick.total)} · ${esc(pick.origin)}</span></div>
+            <div class="row" data-reveal="up"><button type="button" class="btn magnetic" data-open="${pick.id}">Ver receta <span class="arrow" aria-hidden="true">→</span></button><span class="muted">${U.mins(pick.total)} · ${esc(S.cuisineName(pick))}</span></div>
           </div>
           <div data-reveal="scale">${V.card(pick)}</div>
         </div>
@@ -214,6 +214,7 @@
     let list = S.recipes.filter(r => {
       if (ui.cats.size && !r.cats.some(c => ui.cats.has(c))) return false;
       if (ui.diffs.size && !ui.diffs.has(r.diff)) return false;
+      if (ui.cuis.size && !ui.cuis.has(r.cuisine)) return false;
       if (ui.ings.size && ![...ui.ings].every(id => r.ings.some(i => i.id === id))) return false;
       if (ui.tools.size && ![...ui.tools].every(t => r.tools.includes(t))) return false;
       if (ui.mine && Store.missingTools(r).length) return false;
@@ -221,19 +222,23 @@
       if (ui.favs && !Store.get().favs[r.id]) return false;
       if (ui.maxTime && r.prep + r.cook > ui.maxTime) return false;
       if (q) {
-        const hay = U.norm([r.name, r.origin, r.desc, ...r.ings.map(i => Store.ingName(i.id)), ...r.tools.map(t => S.tool[t]), ...r.tech.map(t => S.tech[t].name), ...r.cats.map(c => S.categories[c])].join(' '));
+        const hay = U.norm([r.name, r.origin, S.cuisineName(r), r.desc, ...r.ings.map(i => Store.ingName(i.id)), ...r.tools.map(t => S.tool[t]), ...r.tech.map(t => S.tech[t].name), ...r.cats.map(c => S.categories[c])].join(' '));
         if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
       }
       return true;
     });
+    /* «Lo que tengo»: primero las que se pueden hacer ya; después las que les falta 1, 2, 3…
+       Cuenta lo mismo que la etiqueta «Faltan N» de la tarjeta: ingredientes esenciales
+       y utensilios. A igualdad, la más rápida primero y después por nombre. */
+    const lacks = r => Store.missing(r).length + Store.missingTools(r).length;
     const sorters = {
-      match: (a, b) => Store.missing(a).length - Store.missing(b).length || a.total - b.total,
+      match: (a, b) => lacks(a) - lacks(b) || a.total - b.total || a.name.localeCompare(b.name, 'es'),
       time: (a, b) => (a.prep + a.cook) - (b.prep + b.cook),
       name: (a, b) => a.name.localeCompare(b.name, 'es')
     };
     return list.sort(sorters[ui.sort] || sorters.match);
   }
-  const activeFilters = () => ui.cats.size + ui.diffs.size + ui.ings.size + ui.tools.size + (ui.mine ? 1 : 0) + (ui.can ? 1 : 0) + (ui.favs ? 1 : 0) + (ui.maxTime ? 1 : 0);
+  const activeFilters = () => ui.cats.size + ui.diffs.size + ui.cuis.size + ui.ings.size + ui.tools.size + (ui.mine ? 1 : 0) + (ui.can ? 1 : 0) + (ui.favs ? 1 : 0) + (ui.maxTime ? 1 : 0);
 
   V.recetas = function () {
     const usedIngs = [...new Set(S.recipes.flatMap(r => r.ings.map(i => i.id)))].filter(id => id !== 'sal').sort((a, b) => Store.ingName(a).localeCompare(Store.ingName(b), 'es'));
@@ -262,6 +267,7 @@
             <div class="chips" id="toolSel"></div></div>
           <div class="field"><label for="fTime">Tiempo activo máximo</label>
             <select id="fTime" class="input">${[[0, 'Sin límite'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hora']].map(([v, l]) => `<option value="${v}" ${ui.maxTime == v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div><span class="label" id="fCuiLbl">Estilo de cocina</span><div class="chips" role="group" aria-labelledby="fCuiLbl" style="margin-top:.5rem">${Object.entries(S.cuisines).filter(([k]) => S.recipes.some(r => r.cuisine === k)).map(([k, c]) => `<button type="button" class="chip" data-f-cui="${k}" aria-pressed="${ui.cuis.has(k)}"><span aria-hidden="true">${c.icon}</span> ${esc(c.name)}</button>`).join('')}</div></div>
           <label class="toggle"><input type="checkbox" id="fCan" ${ui.can ? 'checked' : ''}> Puedo hacerla ya</label>
           <label class="toggle"><input type="checkbox" id="fMine" ${ui.mine ? 'checked' : ''}> Solo con mis utensilios</label>
           <label class="toggle"><input type="checkbox" id="fFav" ${ui.favs ? 'checked' : ''}> Solo favoritas</label>
@@ -314,10 +320,10 @@
             const g = $('#results', root); g.classList.remove('cols-2', 'cols-4'); g.classList.add('cols-' + c);
             return;
           }
-          const c = e.target.closest('[data-f-cat],[data-f-diff],[data-rm-ing],[data-rm-tool],#clearF');
+          const c = e.target.closest('[data-f-cat],[data-f-diff],[data-f-cui],[data-rm-ing],[data-rm-tool],#clearF');
           if (!c) return;
           if (c.id === 'clearF') {
-            Object.assign(ui, { q: '', mine: false, can: false, favs: false, maxTime: 0 }); ui.cats.clear(); ui.diffs.clear(); ui.ings.clear(); ui.tools.clear();
+            Object.assign(ui, { q: '', mine: false, can: false, favs: false, maxTime: 0 }); ui.cats.clear(); ui.diffs.clear(); ui.cuis.clear(); ui.ings.clear(); ui.tools.clear();
             S.App.render(); return;
           }
           if (c.dataset.rmIng) ui.ings.delete(c.dataset.rmIng);
@@ -327,6 +333,7 @@
             ui.diffs.has(n) ? ui.diffs.delete(n) : ui.diffs.add(n);
             c.setAttribute('aria-pressed', ui.diffs.has(n));
           }
+          if (c.dataset.fCui) { const k = c.dataset.fCui; ui.cuis.has(k) ? ui.cuis.delete(k) : ui.cuis.add(k); c.setAttribute('aria-pressed', ui.cuis.has(k)); }
           if (c.dataset.fCat) { const k = c.dataset.fCat; ui.cats.has(k) ? ui.cats.delete(k) : ui.cats.add(k); c.setAttribute('aria-pressed', ui.cats.has(k)); }
           draw();
         });

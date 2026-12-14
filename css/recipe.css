@@ -123,3 +123,26 @@
 /* --- Mis creaciones: origen de la creación --- */
 .rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
 .rv-origin .rv-link { text-transform: none; letter-spacing: 0; color: var(--accent); }
+
+/* --- Tarjeta de receta: alineación ---
+   · Dentro de la tarjeta: estilo, tiempo y dificultad en una sola línea,
+     centrados verticalmente; el estilo se recorta con «…» si no cabe.
+   · Entre tarjetas de una misma fila: el título reserva siempre dos líneas,
+     así la línea de datos queda a la misma altura en todas, y las etiquetas
+     se apoyan en la parte inferior. */
+.rcard .body { display: flex; flex-direction: column; gap: .55rem; }
+.rcard h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  line-height: 1.15; min-height: calc(2 * 1.15em); }
+.rcard .meta { display: flex; flex-wrap: nowrap; align-items: center; gap: .9rem; min-width: 0; line-height: 1.2; }
+.rcard .meta > span { display: inline-flex; align-items: center; gap: .3rem; flex: none; white-space: nowrap; }
+.rcard .meta .m-cui { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; }
+.rcard .meta .m-diff { margin-left: auto; }
+.rcard .meta .dots { display: inline-flex; align-items: center; vertical-align: 0; }
+.rcard .body > .chips { margin-top: auto; }
+@media (min-width: 901px) {
+  /* En la vista de 4, el estilo va en su propia línea para que no se recorte;
+     tiempo y dificultad debajo, en la misma posición en todas las tarjetas */
+  .recipe-grid.cols-4 .rcard .meta { flex-wrap: wrap; gap: .25rem .55rem; }
+  .recipe-grid.cols-4 .rcard .meta .m-cui { flex: 0 0 100%; }
+  .recipe-grid.cols-4 .rcard .body { gap: .45rem; }
+}

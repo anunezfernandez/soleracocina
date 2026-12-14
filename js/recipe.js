@@ -173,7 +173,7 @@
     const src = c || b;
     const eyebrow = c
       ? `Tu versión${b ? ` · Basada en <button type="button" class="rv-link" data-r="base">${esc(b.name)}</button>` : ''}`
-      : `${(b.cats || []).map(x => S.categories[x]).join(' · ')} · ${esc(b.origin)}`;
+      : [...(b.cats || []).map(x => S.categories[x]), S.cuisineName(b), S.originDetail(b)].filter(Boolean).map(esc).join(' · ');
     return `<div class="emoji" aria-hidden="true">${src.emoji || b?.emoji || '🍽️'}</div>
       <div><span class="eyebrow" style="color:inherit">${eyebrow}</span>
         <h2 id="dlgTitle">${esc(c ? ctx.name : b.name)}</h2><p style="margin:0;max-width:52ch">${esc(src.desc || b?.desc || '')}</p></div>
