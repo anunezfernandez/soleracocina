@@ -1,5 +1,24 @@
 # Cambios
 
+## v1.3.1 — Filtros de ingredientes y Mi cocina por categorías (fase 2a)
+
+## Añadido
+- Barra de filtros bajo «Todos los ingredientes»: búsqueda por nombre o sinónimo y desplegable de categorías con el color de cada familia y su número de ingredientes.
+- Desplegable propio, accesible por teclado (flechas, Inicio, Fin, Intro, Escape y escritura de las primeras letras) y compatible con lector de pantalla.
+- Contador de resultados y aviso cuando ningún ingrediente coincide.
+- Categoría opcional para los productos propios. Los que no la tienen se agrupan en «Mis productos».
+
+## Cambiado
+- Mi cocina se organiza con las mismas categorías y en el mismo orden que el mapa de ingredientes, con la misma barra de filtros (antes, por secciones del súper).
+- La búsqueda de Mi cocina pasa de la cabecera a la barra de filtros.
+- La lista de la compra sigue ordenándose por secciones del súper.
+- Nuevo texto de presentación en Ingredientes y laboratorio.
+
+## Compatibilidad
+- Sin cambios en el formato de datos ni de copia de seguridad. Los productos propios existentes aparecen en «Mis productos».
+
+# Cambios
+
 ## v1.3.0 — Modelo de ingredientes y relaciones culinarias (fase 2a)
 
 ### Añadido
