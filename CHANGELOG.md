@@ -1,5 +1,28 @@
 # Cambios
 
+## v1.5.4 — Estilo de cocina y alineación de las tarjetas
+
+## Añadido
+- Estilo de cocina en cada receta (Española y andaluza, Mediterránea, Asiática, Americana, Francesa y De diario), definido en `data/cuisines.js`.
+- Filtro «Estilo de cocina» en Recetas, debajo de «Tiempo activo máximo».
+
+## Cambiado
+- Las tarjetas muestran el estilo de cocina en lugar del origen. El origen concreto se mantiene en la ficha; los genéricos ya no se muestran.
+- La búsqueda también encuentra por estilo.
+
+## Corregido
+- Estilo, tiempo y dificultad alineados en las tarjetas, en las vistas de 2 y 4 columnas.
+- La línea de datos queda a la misma altura en todas las tarjetas de una fila.
+
+# Cambios
+
+## v1.5.3 — Orden correcto en «Lo que tengo»
+
+### Corregido
+- El orden «Lo que tengo» de Recetas solo contaba los ingredientes que faltan e ignoraba los utensilios, así que una receta con todos los ingredientes pero sin el utensilio necesario aparecía delante de las que sí se pueden hacer. Ahora el orden usa la misma cuenta que la etiqueta de la tarjeta (ingredientes esenciales y utensilios): primero «✓ Puedes hacerla», después «Faltan 1», «Faltan 2», «Faltan 3»… Dentro de cada grupo, la más rápida primero y, a igual tiempo, por nombre.
+
+# Cambios
+
 ## v1.5.2 — Quitar pasos, utensilios en desplegable y vista de 2 o 4 columnas
 
 ## Añadido
