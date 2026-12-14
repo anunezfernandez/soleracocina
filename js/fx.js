@@ -32,12 +32,21 @@
   };
 
   /* ---------- Apariciones al hacer scroll ---------- */
+  // Tras aparecer, las tarjetas inclinables pasan a .settled (transición rápida para el 3D)
+  const settle = el => {
+    if (!el.matches('.rcard, .door')) return;
+    const delay = reduce() ? 0 : 1000 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;
+    setTimeout(() => el.classList.add('settled'), delay);
+  };
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
-    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); settle(e.target); io.unobserve(e.target); } });
   }, { rootMargin: '0px 0px -8% 0px', threshold: .08 }) : null;
 
   Fx.scan = function (scope = document) {
-    $$('[data-reveal]:not(.in)', scope).forEach(el => (io && !reduce()) ? io.observe(el) : el.classList.add('in'));
+    $$('[data-reveal]:not(.in)', scope).forEach(el => {
+      if (io && !reduce()) io.observe(el);
+      else { el.classList.add('in'); settle(el); }
+    });
     $$('[data-count]', scope).forEach(countUp);
     $$('.tilt', scope).forEach(tilt);
   };

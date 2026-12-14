@@ -1,5 +1,6 @@
 /* Solera · Recetas
-   Pasos: "texto|minutos" activa un temporizador en ese paso. Cantidad 0 = al gusto. */
+   Pasos: "texto|minutos" activa un temporizador en ese paso. Cantidad 0 = al gusto.
+   Unidades contables en singular (diente, lata, lomo…): el plural se forma solo. */
 window.SOLERA = window.SOLERA || {};
 
 SOLERA.categories = {
@@ -87,12 +88,12 @@ SOLERA.categories = {
       ['bechamel','freir'],'Tu sándwich mixto de siempre, en versión bistró.'),
 
     R('salmon_teriyaki','Salmón teriyaki',['comidas','cenas'],'Japón','🐟',[5,12,15],1,2,['airfryer','cazo'],
-      [['salmon',2,'lomos'],['soja',3,'cda'],['miel',1,'cda'],['ajo',1,'diente'],['jengibre',1,'cdta'],['sesamo',0],['arroz',150,'g']],
+      [['salmon',2,'lomo'],['soja',3,'cda'],['miel',1,'cda'],['ajo',1,'diente'],['jengibre',1,'cdta'],['sesamo',0],['arroz',150,'g']],
       ['Marina el salmón en soja, miel, ajo y jengibre.|15','Hazlo en la airfryer a 190 °C.|9','Reduce la marinada en un cazo hasta que nape.|3','Pinta el salmón con la salsa y espolvorea sésamo.'],
       ['marinar','glasear'],'Lomos sin espinas: pescado sin complicaciones.'),
 
     R('pasta_atun','Pasta con atún y tomate',['comidas'],'Casa','🍝',[5,12,0],1,2,['olla','sarten'],
-      [['pasta',200,'g'],['atun',2,'latas'],['tomate_frito',200,'g'],['cebolla',0.5,'ud'],['oregano',0],['queso_curado',30,'g']],
+      [['pasta',200,'g'],['atun',2,'lata'],['tomate_frito',200,'g'],['cebolla',0.5,'ud'],['oregano',0],['queso_curado',30,'g']],
       ['Cuece la pasta.|10','Pocha la cebolla, añade tomate y orégano.|6','Incorpora el atún escurrido sin romperlo mucho.','Mezcla con la pasta y termina con queso.'],
       ['sofreir'],'Despensa pura, con la cebolla como diferencia.'),
 

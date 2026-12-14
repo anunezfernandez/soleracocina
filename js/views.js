@@ -1,11 +1,12 @@
 /* ==========================================================
    Solera · Vistas
    Cada vista devuelve { title, html, mount(root) }.
+   mount puede devolver una función que se llama cuando cambian los datos.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
   const V = S.Views = {};
-  const ui = S.ui = { q: '', cats: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo' };
+  const ui = S.ui = { q: '', cats: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false };
 
   const icon = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -13,22 +14,39 @@
   };
   const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   const sunDeco = (hue = 38) => `<div class="deco" aria-hidden="true" style="background:radial-gradient(circle at 35% 30%, hsl(${hue} 90% 78%), hsl(${hue - 10} 80% 55%))"></div>`;
+  const favLabel = (on, name) => `${on ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${name}`;
 
-  /* ---------- Tarjeta de receta ---------- */
-  V.card = function (r, i = 0) {
+  /* ---------- Tarjeta de receta ----------
+     still = true: la tarjeta aparece ya visible (sin animación de entrada).
+     Se usa al refrescar resultados para que no parpadeen. */
+  V.card = function (r, i = 0, still = false) {
     const st = Store.get(), miss = Store.missing(r), missT = Store.missingTools(r);
     const status = !miss.length && !missT.length ? '<span class="pill ok">✓ Puedes hacerla</span>'
       : `<span class="pill warn">Faltan ${miss.length + missT.length}</span>`;
-    return `<article class="rcard tilt" data-reveal="up" style="--h:${r.hue};--stagger:${i % 6}">
+    const on = !!st.favs[r.id];
+    return `<article class="rcard tilt${still ? ' in settled' : ''}" data-reveal="up" style="--h:${r.hue};--stagger:${i % 6}">
       <div class="art"><span class="emoji" aria-hidden="true">${r.emoji}</span></div>
       <div class="status">${status}</div>
-      <button class="fav" type="button" data-act="fav" data-id="${r.id}" aria-pressed="${!!st.favs[r.id]}" aria-label="${st.favs[r.id] ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${esc(r.name)}">${st.favs[r.id] ? '❤️' : '🤍'}</button>
+      <button class="fav" type="button" data-act="fav" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(favLabel(on, r.name))}">${on ? '❤️' : '🤍'}</button>
       <div class="body">
         <h3><button type="button" class="stretch" data-open="${r.id}">${esc(r.name)}</button></h3>
         <div class="meta"><span>${esc(r.origin)}</span><span>${icon.clock} ${U.mins(r.prep + r.cook)}${r.rest ? ' + reposo' : ''}</span>${dots(r.diff)}</div>
         <div class="chips">${r.cats.map(c => `<span class="chip tag">${S.categories[c]}</span>`).join('')}${st.done[r.id] ? '<span class="chip tag">Hecha ✓</span>' : ''}</div>
       </div>
     </article>`;
+  };
+
+  /* Actualiza en el sitio todos los botones de favorita de una receta */
+  V.syncFavs = function (id) {
+    const on = !!Store.get().favs[id], r = S.recipe[id];
+    $$(`[data-act="fav"][data-id="${CSS.escape(id)}"]`).forEach(b => {
+      b.setAttribute('aria-pressed', on);
+      if (b.classList.contains('fav')) {
+        b.textContent = on ? '❤️' : '🤍';
+        b.setAttribute('aria-label', favLabel(on, r ? r.name : id));
+        b.classList.remove('popped'); void b.offsetWidth; b.classList.add('popped');
+      } else b.textContent = on ? '❤️ Favorita' : '🤍 Favorita';
+    });
   };
 
   /* ================= INICIO ================= */
@@ -71,7 +89,7 @@
 
       <div class="marquee" aria-hidden="true"><div class="marquee-track">${mq}</div></div>
 
-      <section class="section" id="hoy">
+      <section class="section" id="hoy" tabindex="-1">
         <div class="wrap">
           <div class="section-head"><div><span class="eyebrow" data-reveal="left">Tu cocina hoy</span><h2 data-reveal="up">Lo que tienes, <em>a la vista</em>.</h2></div></div>
           <div class="stats">
@@ -95,7 +113,7 @@
       </section>
 
       <section class="section">
-        <div class="wrap split" style="grid-template-columns:1fr 1fr;align-items:center">
+        <div class="wrap split even center">
           <div>
             <span class="eyebrow" data-reveal="left">Propuesta del día</span>
             <h2 data-reveal="up">${esc(pick.name)}</h2>
@@ -132,6 +150,7 @@
     };
     return list.sort(sorters[ui.sort] || sorters.match);
   }
+  const activeFilters = () => ui.cats.size + ui.ings.size + ui.tools.size + (ui.mine ? 1 : 0) + (ui.can ? 1 : 0) + (ui.favs ? 1 : 0) + (ui.maxTime ? 1 : 0);
 
   V.recetas = function () {
     const usedIngs = [...new Set(S.recipes.flatMap(r => r.ings.map(i => i.id)))].filter(id => id !== 'sal').sort((a, b) => Store.ingName(a).localeCompare(Store.ingName(b), 'es'));
@@ -143,9 +162,10 @@
         <h1 data-reveal="up">Recetas <em>a tu medida</em></h1>
         <p data-reveal="up">Busca por nombre, ingrediente, técnica o utensilio. Las que puedes hacer con lo que tienes aparecen primero.</p>
         <div class="search" data-reveal="up" style="margin-top:1.6rem">${icon.search}<label class="sr-only" for="q">Buscar recetas</label><input id="q" class="input" type="search" placeholder="Prueba con «airfryer», «limón» o «emulsionar»…" value="${esc(ui.q)}" autocomplete="off"></div>
+        <button type="button" class="btn soft small filters-toggle" id="fToggle" aria-controls="filters" aria-expanded="${ui.filtersOpen}" style="margin-top:1rem">Filtros <span id="fCount"></span></button>
       </div></section>
       <section class="wrap split" style="padding-bottom:3rem">
-        <aside class="panel" aria-label="Filtros">
+        <aside class="panel collapsible${ui.filtersOpen ? ' open' : ''}" id="filters" aria-label="Filtros">
           <div class="row" style="justify-content:space-between"><h3>Filtros</h3><button type="button" class="btn soft small" id="clearF">Limpiar</button></div>
           <div><span class="label">Momento</span><div class="chips" style="margin-top:.5rem">${Object.entries(S.categories).map(([k, v]) => `<button type="button" class="chip" data-f-cat="${k}" aria-pressed="${ui.cats.has(k)}">${v}</button>`).join('')}</div></div>
           <div class="field"><label for="fIng">Con estos ingredientes</label>
@@ -166,14 +186,21 @@
         </div>
       </section>`,
       mount(root) {
-        const draw = () => {
+        const draw = (still = false) => {
           const list = filtered();
           $('#count', root).textContent = `${list.length} ${list.length === 1 ? 'receta' : 'recetas'}`;
-          $('#results', root).innerHTML = list.length ? list.map(V.card).join('')
+          $('#results', root).innerHTML = list.length ? list.map((r, i) => V.card(r, i, still)).join('')
             : `<div class="empty" style="grid-column:1/-1"><span class="e">🍽️</span><p>No hay recetas con esos filtros. Quita alguno o prueba otra búsqueda.</p></div>`;
           $('#ingSel', root).innerHTML = [...ui.ings].map(id => `<button type="button" class="chip" aria-pressed="true" data-rm-ing="${id}">${esc(Store.ingName(id))} <span class="x" aria-hidden="true">✕</span><span class="sr-only">quitar</span></button>`).join('');
+          const n = activeFilters();
+          $('#fCount', root).textContent = n ? `(${n})` : '';
           S.Fx.scan(root);
         };
+        $('#fToggle', root).addEventListener('click', e => {
+          ui.filtersOpen = !ui.filtersOpen;
+          $('#filters', root).classList.toggle('open', ui.filtersOpen);
+          e.currentTarget.setAttribute('aria-expanded', ui.filtersOpen);
+        });
         $('#q', root).addEventListener('input', U.debounce(e => { ui.q = e.target.value; draw(); }, 150));
         $('#fIng', root).addEventListener('change', e => { if (e.target.value) ui.ings.add(e.target.value); e.target.value = ''; draw(); });
         $('#fTime', root).addEventListener('change', e => { ui.maxTime = +e.target.value; draw(); });
@@ -192,7 +219,7 @@
           draw();
         });
         draw();
-        return draw;
+        return () => draw(true);
       }
     };
   };
@@ -223,7 +250,7 @@
       </section>`,
       mount(root) {
         const id = location.hash.split('/')[2];
-        if (id) { const d = $('#t-' + CSS.escape(id), root); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center' }), 300); } }
+        if (id) { const d = $('#t-' + CSS.escape(id), root); if (d) { d.open = true; d.classList.add('in'); setTimeout(() => d.scrollIntoView({ block: 'center' }), 300); } }
       }
     };
   };
@@ -268,12 +295,12 @@
         <h1 data-reveal="up">Ingredientes y <em>laboratorio</em></h1>
         <p data-reveal="up">Elige un ingrediente para ver con qué combina y con qué contrasta. Después usa el laboratorio para crear ideas propias, al modo en que se trabajaba en elBulli: asociar, cambiar técnica o textura, adaptar y deconstruir.</p>
       </div></section>
-      <section class="wrap split" style="grid-template-columns:1fr 1fr;padding-bottom:2rem">
+      <section class="wrap split even" style="padding-bottom:2rem">
         <div class="explorer" id="explorer" data-reveal="up" aria-live="polite"></div>
         <div class="lab" data-reveal="up">
           <span class="eyebrow" style="color:var(--albero-2)">Laboratorio creativo</span>
           <h2 style="color:#fff;margin-top:.4rem">Genera una idea</h2>
-          <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div class="grid two">
             <div class="field"><label for="lm">Método</label><select id="lm" class="input">${Object.entries(methods).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('')}</select></div>
             <div class="field"><label for="lb">Ingrediente base</label><select id="lb" class="input"><option value="">Sorpréndeme</option>${Object.values(S.ing).filter(i => i.fam !== 'basicos').sort((a, b) => a.name.localeCompare(b.name, 'es')).map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div>
           </div>
@@ -331,15 +358,15 @@
         <span class="eyebrow">Despensa, nevera y utensilios</span>
         <h1 data-reveal="up">Mi <em>cocina</em></h1>
         <p data-reveal="up">Marca lo que tienes. Las recetas, la lista de la compra y el laboratorio se ajustan a ello. Al comprar algo de la lista, se añade aquí solo.</p>
-        <div class="row" data-reveal="up" style="margin-top:1rem"><div class="search" style="flex:1;min-width:240px">${icon.search}<label class="sr-only" for="pq">Buscar en mi cocina</label><input id="pq" class="input" type="search" placeholder="Buscar producto…" autocomplete="off"></div></div>
+        <div class="row" data-reveal="up" style="margin-top:1rem"><div class="search" style="flex:1;min-width:min(100%,240px)">${icon.search}<label class="sr-only" for="pq">Buscar en mi cocina</label><input id="pq" class="input" type="search" placeholder="Buscar producto…" autocomplete="off"></div></div>
       </div></section>
       <section class="wrap" style="padding-bottom:3rem">
         <div class="legend" style="margin-bottom:1.4rem"><span>Pulsa para marcar o desmarcar.</span><span>★ básico recomendado</span><span id="pcount" aria-live="polite"></span></div>
         <div class="grid" id="shelves" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));align-items:start"></div>
         <form class="shelf" id="addCustom" style="margin-top:1.4rem" data-reveal="up">
           <h3>Añadir un producto propio</h3>
-          <div class="row"><div class="field" style="flex:2;min-width:200px"><label for="cn">Nombre</label><input id="cn" class="input" maxlength="60" required placeholder="Ej.: queso de cabra"></div>
-          <div class="field" style="flex:1;min-width:160px"><label for="cs">Sección</label><select id="cs" class="input">${S.sections.map(s => `<option>${s}</option>`).join('')}</select></div>
+          <div class="row"><div class="field" style="flex:2;min-width:min(100%,200px)"><label for="cn">Nombre</label><input id="cn" class="input" maxlength="60" required placeholder="Ej.: queso de cabra"></div>
+          <div class="field" style="flex:1;min-width:min(100%,160px)"><label for="cs">Sección</label><select id="cs" class="input">${S.sections.map(s => `<option>${s}</option>`).join('')}</select></div>
           <button class="btn" style="align-self:end">Añadir</button></div>
         </form>
         <div class="shelf" style="margin-top:1.4rem" data-reveal="up"><h3>Utensilios <small id="tcount"></small></h3><div class="chips" id="toolChips"></div></div>
@@ -372,7 +399,8 @@
           e.preventDefault();
           const name = $('#cn', root).value.trim().slice(0, 60); if (!name) return;
           const id = 'x_' + U.slug(name);
-          if (S.ing[id] || Store.get().custom.some(c => c.id === id)) { S.toast('Ese producto ya existe'); return; }
+          if (id === 'x_') { S.toast('Escribe un nombre válido'); return; }
+          if (S.ing[id] || Object.values(S.ing).some(i => U.norm(i.name) === U.norm(name)) || Store.get().custom.some(c => c.id === id)) { S.toast('Ese producto ya existe'); return; }
           Store.set(s => { s.custom.push({ id, name, section: $('#cs', root).value }); s.pantry[id] = true; });
           $('#cn', root).value = ''; S.toast(`«${name}» añadido a tu cocina`);
         });
@@ -392,9 +420,9 @@
         <h1 data-reveal="up">Lista de la <em>compra</em></h1>
         <p data-reveal="up">Se completa desde las recetas, descontando lo que ya tienes, y se ordena por secciones del súper. Marca lo que compres y pasará a tu cocina.</p>
       </div></section>
-      <section class="wrap split" style="grid-template-columns:1fr 340px;padding-bottom:3rem">
+      <section class="wrap split aside-right" style="padding-bottom:3rem">
         <div>
-          <form class="row no-print" id="addItem" style="margin-bottom:1.6rem"><label class="sr-only" for="ni">Añadir a la lista</label><input id="ni" class="input" style="flex:1;min-width:200px" maxlength="60" placeholder="Añadir algo a mano…" list="ingNames"><button class="btn">Añadir</button>
+          <form class="row no-print" id="addItem" style="margin-bottom:1.6rem"><label class="sr-only" for="ni">Añadir a la lista</label><input id="ni" class="input" style="flex:1;min-width:min(100%,200px)" maxlength="60" placeholder="Añadir algo a mano…" list="ingNames"><button class="btn">Añadir</button>
             <datalist id="ingNames">${Object.values(S.ing).map(i => `<option value="${esc(i.name)}">`).join('')}</datalist></form>
           <div id="listBox" aria-live="polite"></div>
         </div>
@@ -428,7 +456,12 @@
           if (rm) Store.set(s => { s.list = s.list.filter(x => x.key !== rm.dataset.rm); });
           if (add) Store.addManual(S.ing[add.dataset.addlist].name);
         });
-        $('#addItem', root).addEventListener('submit', e => { e.preventDefault(); if (Store.addManual($('#ni', root).value)) $('#ni', root).value = ''; });
+        $('#addItem', root).addEventListener('submit', e => {
+          e.preventDefault();
+          const res = Store.addManual($('#ni', root).value);
+          if (res === 'exists') S.toast('Ya está en la lista');
+          if (res) $('#ni', root).value = '';
+        });
         $('#copy', root).addEventListener('click', async () => {
           const st = Store.get();
           const txt = S.sections.map(sec => { const l = st.list.filter(i => i.section === sec); return l.length ? `${sec.toUpperCase()}\n${l.map(i => `- ${i.name}${i.qty ? ' (' + U.fmtQty(i.qty, i.unit) + ')' : ''}`).join('\n')}` : ''; }).filter(Boolean).join('\n\n');
@@ -451,7 +484,7 @@
       <section class="page-hero"><div class="wrap">${sunDeco(30)}
         <span class="eyebrow">Tus datos son tuyos</span>
         <h1 data-reveal="up">Datos y <em>ajustes</em></h1>
-        <p data-reveal="up">Solera guarda todo en el almacenamiento local de este navegador. No hay servidor ni cuenta. Los datos se mantienen aunque cierres el navegador o apagues el ordenador, siempre que abras la app desde la misma carpeta y con el mismo navegador.</p>
+        <p data-reveal="up">Solera guarda todo en el almacenamiento local de este navegador. No hay servidor ni cuenta. Los datos se mantienen aunque cierres el navegador o apagues el ordenador, siempre que abras la app desde la misma dirección y con el mismo navegador.</p>
       </div></section>
       <section class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));padding-bottom:3rem;align-items:start">
         <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Descarga un archivo con tu despensa, favoritas, recetas hechas y lista. Sirve para pasar los datos a otro navegador u ordenador.</p>
@@ -466,68 +499,96 @@
       </section>`,
       mount(root) {
         $('#th', root).value = st.theme;
-        $('#th', root).addEventListener('change', e => { Store.set(s => { s.theme = e.target.value; }); S.App.applyPrefs(); });
-        $('#rm', root).addEventListener('change', e => { Store.set(s => { s.motion = e.target.checked ? 'reduce' : 'auto'; }); S.App.applyPrefs(); });
+        $('#th', root).addEventListener('change', e => { Store.set(s => { s.theme = e.target.value; }, true); S.App.applyPrefs(); });
+        $('#rm', root).addEventListener('change', e => { Store.set(s => { s.motion = e.target.checked ? 'reduce' : 'auto'; }, true); S.App.applyPrefs(); });
         $('#exp', root).addEventListener('click', () => { Store.exportJSON(); S.toast('Copia descargada'); });
         $('label[for="imp"]', root).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#imp', root).click(); } });
         $('#imp', root).addEventListener('change', async e => {
-          const f = e.target.files[0]; if (!f) return;
+          const f = e.target.files[0]; e.target.value = '';
+          if (!f) return;
           if (f.size > 2e6) { S.toast('El archivo es demasiado grande'); return; }
-          try { Store.importJSON(await f.text()); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render(); }
-          catch (_) { S.toast('El archivo no es una copia válida de Solera'); }
-          e.target.value = '';
+          let parsed;
+          try { parsed = Store.parseBackup(await f.text()); }
+          catch (err) { S.toast(err.message || 'El archivo no es una copia válida de Solera'); return; }
+          const s = parsed.summary;
+          const when = s.exported && !isNaN(s.exported) ? ` del ${s.exported.toLocaleDateString('es-ES')}` : '';
+          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
+          if (!ok) return;
+          Store.applyBackup(parsed.state); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render();
         });
         $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
       }
     };
   };
 
-  /* ================= FICHA DE RECETA (diálogo) ================= */
+  /* ================= FICHA DE RECETA (diálogo) =================
+     La ficha se pinta una vez al abrirla. Los cambios posteriores
+     (raciones, favorita, hecha, lista) se actualizan en el sitio,
+     de modo que los temporizadores y los pasos tachados se conservan. */
   let timers = [];
+  const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
+
   V.openRecipe = function (id) {
     const r = S.recipe[id]; if (!r) return;
     const dlg = $('#recipeDialog');
     let serves = r.serves;
-    const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
+    clearTimers();
 
-    const draw = () => {
-      const st = Store.get(), k = serves / r.serves, miss = Store.missing(r);
-      dlg.innerHTML = `<div class="sheet-inner">
-        <header class="sheet-head" style="--h:${r.hue}">
-          <div class="emoji" aria-hidden="true">${r.emoji}</div>
-          <div><span class="eyebrow" style="color:inherit">${r.cats.map(c => S.categories[c]).join(' · ')} · ${esc(r.origin)}</span>
-            <h2 id="dlgTitle">${esc(r.name)}</h2><p style="margin:0;max-width:52ch">${esc(r.desc)}</p></div>
-          <button type="button" class="icon-btn sheet-close" data-close aria-label="Cerrar">✕</button>
-        </header>
-        <div class="sheet-body">
-          <div>
-            <div class="times">
-              <div><b>${r.prep}</b><small>min prep.</small></div><div><b>${r.cook}</b><small>min cocción</small></div>
-              <div><b>${r.rest >= 60 ? Math.round(r.rest / 60) + ' h' : r.rest}</b><small>${r.rest >= 60 ? 'reposo' : 'min reposo'}</small></div><div><b>${dots(r.diff)}</b><small>dificultad</small></div>
-            </div>
-            <div class="row" style="justify-content:space-between;margin-bottom:.6rem"><h3 style="margin:0">Ingredientes</h3>
-              <div class="stepper" role="group" aria-label="Raciones"><button type="button" data-srv="-1" aria-label="Menos raciones">−</button><output aria-live="polite">${serves} rac.</output><button type="button" data-srv="1" aria-label="Más raciones">+</button></div></div>
-            <ul class="ing-list">${r.ings.map(i => { const no = i.id !== 'sal' && !st.pantry[i.id]; return `<li class="${no ? 'no' : ''}"><span>${esc(Store.ingName(i.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}</span><span>${U.fmtQty(i.qty * k, i.unit)}</span></li>`; }).join('')}</ul>
-            <h3 style="margin-top:1.6rem">Utensilios</h3>
-            <div class="chips">${r.tools.map(t => `<span class="chip tag ${st.tools[t] ? '' : 'missing'}">${st.tools[t] ? '✓' : '✕'} ${esc(S.tool[t])}</span>`).join('')}</div>
-            ${r.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${r.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-close>${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
-            <div class="row" style="margin-top:1.8rem">
-              <button type="button" class="btn" data-addlist-recipe ${miss.length ? '' : 'disabled'}>${miss.length ? `Añadir ${miss.length} a la lista` : 'Tienes todo ✓'}</button>
-              <button type="button" class="btn soft" data-act="fav" data-id="${r.id}" aria-pressed="${!!st.favs[r.id]}">${st.favs[r.id] ? '❤️ Favorita' : '🤍 Favorita'}</button>
-              <button type="button" class="btn soft" data-done aria-pressed="${!!st.done[r.id]}">${st.done[r.id] ? '✓ Hecha' : 'Marcar hecha'}</button>
-            </div>
+    const ingsHTML = () => {
+      const st = Store.get(), k = serves / r.serves;
+      return r.ings.map(i => { const no = i.id !== 'sal' && !st.pantry[i.id]; return `<li class="${no ? 'no' : ''}"><span>${esc(Store.ingName(i.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}</span><span>${U.fmtQty(i.qty * k, i.unit)}</span></li>`; }).join('');
+    };
+    const toolsHTML = () => { const st = Store.get(); return r.tools.map(t => `<span class="chip tag ${st.tools[t] ? '' : 'missing'}">${st.tools[t] ? '✓' : '✕'} ${esc(S.tool[t])}</span>`).join(''); };
+
+    const st0 = Store.get();
+    dlg.innerHTML = `<div class="sheet-inner">
+      <header class="sheet-head" style="--h:${r.hue}">
+        <div class="emoji" aria-hidden="true">${r.emoji}</div>
+        <div><span class="eyebrow" style="color:inherit">${r.cats.map(c => S.categories[c]).join(' · ')} · ${esc(r.origin)}</span>
+          <h2 id="dlgTitle">${esc(r.name)}</h2><p style="margin:0;max-width:52ch">${esc(r.desc)}</p></div>
+        <button type="button" class="icon-btn sheet-close" data-close aria-label="Cerrar">✕</button>
+      </header>
+      <div class="sheet-body">
+        <div>
+          <div class="times">
+            <div><b>${r.prep}</b><small>min prep.</small></div><div><b>${r.cook}</b><small>min cocción</small></div>
+            <div><b>${r.rest >= 60 ? Math.round(r.rest / 60) + ' h' : r.rest}</b><small>${r.rest >= 60 ? 'reposo' : 'min reposo'}</small></div><div><b>${dots(r.diff)}</b><small>dificultad</small></div>
           </div>
-          <div><h3>Paso a paso</h3><ol class="steps">${r.steps.map((s, n) => `<li data-step="${n}"><span>${esc(s.txt)}</span>${s.min ? `<div class="timer" data-min="${s.min}"><button type="button" class="btn small soft" data-timer>⏱ ${U.mins(s.min)}</button></div>` : ''}</li>`).join('')}</ol>
-            <p class="muted" style="font-size:.85rem;margin-top:1rem">Pulsa un paso para tacharlo. Los temporizadores avisan con sonido.</p></div>
-        </div></div>`;
+          <div class="row" style="justify-content:space-between;margin-bottom:.6rem"><h3 style="margin:0">Ingredientes</h3>
+            <div class="stepper" role="group" aria-label="Raciones"><button type="button" data-srv="-1" aria-label="Menos raciones">−</button><output aria-live="polite" data-serves>${serves} rac.</output><button type="button" data-srv="1" aria-label="Más raciones">+</button></div></div>
+          <ul class="ing-list" data-ings>${ingsHTML()}</ul>
+          <h3 style="margin-top:1.6rem">Utensilios</h3>
+          <div class="chips" data-tools>${toolsHTML()}</div>
+          ${r.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${r.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-close>${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
+          <div class="row" style="margin-top:1.8rem">
+            <button type="button" class="btn" data-addlist-recipe></button>
+            <button type="button" class="btn soft" data-act="fav" data-id="${r.id}" aria-pressed="${!!st0.favs[r.id]}">${st0.favs[r.id] ? '❤️ Favorita' : '🤍 Favorita'}</button>
+            <button type="button" class="btn soft" data-done></button>
+          </div>
+        </div>
+        <div><h3>Paso a paso</h3><ol class="steps">${r.steps.map((s, n) => `<li data-step="${n}"><span>${esc(s.txt)}</span>${s.min ? `<div class="timer" data-min="${s.min}"><button type="button" class="btn small soft" data-timer>⏱ ${U.mins(s.min)}</button></div>` : ''}</li>`).join('')}</ol>
+          <p class="muted" style="font-size:.85rem;margin-top:1rem">Pulsa un paso para tacharlo. Los temporizadores avisan con sonido.</p></div>
+      </div></div>`;
+
+    const sync = () => {
+      const st = Store.get(), miss = Store.missing(r);
+      $('[data-ings]', dlg).innerHTML = ingsHTML();
+      $('[data-tools]', dlg).innerHTML = toolsHTML();
+      $('[data-serves]', dlg).textContent = `${serves} rac.`;
+      const add = $('[data-addlist-recipe]', dlg);
+      add.disabled = !miss.length;
+      add.textContent = miss.length ? `Añadir ${miss.length} a la lista` : 'Tienes todo ✓';
+      const done = $('[data-done]', dlg);
+      done.setAttribute('aria-pressed', !!st.done[r.id]);
+      done.textContent = st.done[r.id] ? '✓ Hecha' : 'Marcar hecha';
     };
 
     dlg.onclick = e => {
       if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
       const srv = e.target.closest('[data-srv]');
-      if (srv) { serves = Math.min(20, Math.max(1, serves + +srv.dataset.srv)); clearTimers(); draw(); return; }
+      if (srv) { serves = Math.min(20, Math.max(1, serves + +srv.dataset.srv)); sync(); return; }
       if (e.target.closest('[data-addlist-recipe]')) { const n = Store.addRecipeToList(r, serves); S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`); return; }
-      if (e.target.closest('[data-done]')) { Store.set(s => { s.done[r.id] = !s.done[r.id]; }); clearTimers(); draw(); return; }
+      if (e.target.closest('[data-done]')) { Store.set(s => { s.done[r.id] = !s.done[r.id]; }); return; }
       const tb = e.target.closest('[data-timer]');
       if (tb) {
         const box = tb.parentElement;
@@ -543,9 +604,9 @@
       const li = e.target.closest('.steps li');
       if (li && !e.target.closest('.timer')) li.classList.toggle('done');
     };
-    dlg.onclose = () => { clearTimers(); document.body.classList.remove('locked'); };
-    dlg._redraw = draw;
-    draw();
+    dlg.onclose = () => { clearTimers(); dlg._sync = null; document.body.classList.remove('locked'); };
+    dlg._sync = sync;
+    sync();
     dlg.setAttribute('aria-labelledby', 'dlgTitle');
     if (!dlg.open) dlg.showModal();
     document.body.classList.add('locked');

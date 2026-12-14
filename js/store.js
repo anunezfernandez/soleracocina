@@ -7,6 +7,7 @@
   const S = window.SOLERA;
 
   /* ---------- Utilidades ---------- */
+  const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles' };
   const U = S.U = {
     $: (sel, root = document) => root.querySelector(sel),
     $$: (sel, root = document) => Array.from(root.querySelectorAll(sel)),
@@ -17,11 +18,12 @@
       if (!q) return 'al gusto';
       let n = q;
       if (unit === 'g' || unit === 'ml') n = q >= 100 ? Math.round(q / 10) * 10 : Math.round(q);
-      else n = Math.round(q * 4) / 4;
+      else n = Math.round(q * 4) / 4 || 0.25;
       const frac = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
       const whole = Math.floor(n), rest = +(n - whole).toFixed(2);
       const txt = rest && frac[rest] ? (whole ? whole + frac[rest] : frac[rest]) : String(+n.toFixed(2)).replace('.', ',');
-      return unit ? `${txt} ${unit}` : txt;
+      const u = n > 1 && PLURAL[unit] ? PLURAL[unit] : unit;
+      return u ? `${txt} ${u}` : txt;
     },
     mins: m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`,
     hash(str) { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); },
@@ -54,8 +56,66 @@
     updated: Date.now()
   });
 
+  /* Unidades antiguas (copias anteriores) → unidad actual */
+  const UNIT_ALIAS = { lomos: 'lomo', latas: 'lata' };
+  const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+
+  /* Une un producto a la lista evitando duplicados.
+     Mismo producto + misma unidad → se suman.
+     Si uno de los dos no tiene cantidad (añadido a mano), se fusionan en uno. */
+  function mergeInto(list, item) {
+    const ex = list.find(x => !x.checked && x.id === item.id && (x.unit === item.unit || !x.qty || !item.qty));
+    if (!ex) { list.push(item); return false; }
+    if (!ex.qty && item.qty) { ex.qty = item.qty; ex.unit = item.unit; }
+    else if (ex.qty && item.qty) ex.qty += item.qty;
+    ex.key = ex.id + '|' + ex.unit;
+    item.from.forEach(f => { if (!ex.from.includes(f)) ex.from.push(f); });
+    return true;
+  }
+
+  /* Valida y normaliza cualquier estado (guardado o importado).
+     Todo lo desconocido o mal formado se descarta. */
+  function sanitize(raw) {
+    const base = fresh();
+    if (!isObj(raw)) return base;
+    const recipeIds = new Set(S.recipes.map(r => r.id));
+    const toolIds = new Set(S.tools.map(t => t[0]));
+
+    if (Array.isArray(raw.custom)) {
+      const seen = new Set();
+      base.custom = raw.custom.filter(isObj).map(c => ({ id: str(c.id, 45), name: str(c.name, 60), section: S.sections.includes(c.section) ? c.section : 'Otros' }))
+        .filter(c => /^x_[a-z0-9_]+$/.test(c.id) && c.name && !seen.has(c.id) && seen.add(c.id));
+    }
+    const knownIng = id => !!S.ing[id] || base.custom.some(c => c.id === id);
+
+    if (isObj(raw.pantry)) base.pantry = Object.fromEntries(Object.entries(raw.pantry).filter(([k, v]) => v === true && knownIng(k)));
+    if (isObj(raw.tools)) base.tools = Object.fromEntries(Object.entries(raw.tools).filter(([k, v]) => v === true && toolIds.has(k)));
+    ['favs', 'done'].forEach(k => { if (isObj(raw[k])) base[k] = Object.fromEntries(Object.entries(raw[k]).filter(([id, v]) => v === true && recipeIds.has(id))); });
+
+    if (Array.isArray(raw.list)) {
+      base.list = [];
+      raw.list.slice(0, 500).filter(isObj).forEach(it => {
+        const id = str(it.id, 45), name = str(it.name, 60);
+        if (!id || !name || !/^[a-z0-9_]+$/.test(id)) return;
+        let unit = str(it.unit, 12); unit = UNIT_ALIAS[unit] || unit;
+        const qty = Number.isFinite(+it.qty) ? Math.min(Math.max(+it.qty, 0), 100000) : 0;
+        mergeInto(base.list, {
+          key: id + '|' + unit, id, name, qty, unit,
+          section: S.sections.includes(it.section) ? it.section : (S.ing[id]?.section || 'Otros'),
+          checked: false,
+          from: Array.isArray(it.from) ? it.from.map(f => str(f, 80)).filter(Boolean).slice(0, 12) : []
+        });
+      });
+    }
+    if (['auto', 'light', 'dark'].includes(raw.theme)) base.theme = raw.theme;
+    if (['auto', 'reduce'].includes(raw.motion)) base.motion = raw.motion;
+    if (Number.isFinite(raw.updated)) base.updated = raw.updated;
+    return base;
+  }
+
   let state;
-  try { state = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); }
+  try { state = sanitize(JSON.parse(localStorage.getItem(KEY))); }
   catch (e) { state = fresh(); }
 
   const listeners = new Set();
@@ -63,10 +123,12 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { S.toast && S.toast('No se ha podido guardar en este navegador'); }
   }, 120);
+  const emit = () => listeners.forEach(fn => fn(state));
 
   const Store = S.Store = {
     get: () => state,
-    set(mutator, silent) { mutator(state); state.updated = Date.now(); persist(); if (!silent) listeners.forEach(fn => fn(state)); },
+    /* silent = true guarda sin avisar a las vistas (cambios que la interfaz ya refleja por sí misma) */
+    set(mutator, silent) { mutator(state); state.updated = Date.now(); persist(); if (!silent) emit(); },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
     has: id => !!state.pantry[id],
@@ -82,23 +144,23 @@
       let added = 0;
       Store.set(s => {
         Store.missing(r).forEach(i => {
-          const key = i.id + '|' + i.unit;
-          const ex = s.list.find(x => x.key === key && !x.checked);
-          const qty = i.qty * k;
-          if (ex) { ex.qty += qty; if (!ex.from.includes(r.name)) ex.from.push(r.name); }
-          else s.list.push({ key, id: i.id, name: Store.ingName(i.id), qty, unit: i.unit, section: S.ing[i.id]?.section || 'Otros', checked: false, from: [r.name] });
+          mergeInto(s.list, { key: i.id + '|' + i.unit, id: i.id, name: Store.ingName(i.id), qty: i.qty * k, unit: i.unit, section: S.ing[i.id]?.section || 'Otros', checked: false, from: [r.name] });
           added++;
         });
       });
       return added;
     },
+    /* Devuelve 'added', 'exists' o false */
     addManual(name) {
       const clean = String(name).trim().slice(0, 60);
       if (!clean) return false;
-      const match = Object.values(S.ing).find(i => U.norm(i.name) === U.norm(clean));
+      const match = Object.values(S.ing).find(i => U.norm(i.name) === U.norm(clean))
+        || state.custom.find(c => U.norm(c.name) === U.norm(clean));
       const id = match ? match.id : 'x_' + U.slug(clean);
-      Store.set(s => s.list.push({ key: id + '|m' + Date.now(), id, name: match ? match.name : clean, qty: 0, unit: '', section: match ? match.section : 'Otros', checked: false, from: [] }));
-      return true;
+      if (id === 'x_') return false;
+      if (state.list.some(x => x.id === id)) return 'exists';
+      Store.set(s => mergeInto(s.list, { key: id + '|', id, name: match ? match.name : clean, qty: 0, unit: '', section: match ? (match.section || 'Otros') : 'Otros', checked: false, from: [] }));
+      return 'added';
     },
     buy(key) {
       Store.set(s => {
@@ -110,29 +172,37 @@
     },
 
     exportJSON() {
-      const blob = new Blob([JSON.stringify({ app: 'Solera', exported: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ app: 'Solera', format: 1, exported: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `solera-copia-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
-    importJSON(text) {
-      const data = JSON.parse(text);
-      const incoming = data && data.state;
-      if (!incoming || typeof incoming.pantry !== 'object' || !Array.isArray(incoming.list)) throw new Error('Formato no válido');
-      // Solo se aceptan las claves conocidas
-      const base = fresh();
-      Object.keys(base).forEach(k => { if (k in incoming && typeof incoming[k] === typeof base[k]) base[k] = incoming[k]; });
-      state = base; persist(); listeners.forEach(fn => fn(state));
+    /* Lee y valida una copia sin aplicarla. Lanza error si no es válida. */
+    parseBackup(text) {
+      let data;
+      try { data = JSON.parse(text); } catch (_) { throw new Error('El archivo no es un JSON válido.'); }
+      if (!isObj(data) || data.app !== 'Solera' || !isObj(data.state)) throw new Error('El archivo no es una copia de Solera.');
+      if (Number.isFinite(data.format) && data.format > 1) throw new Error('La copia es de una versión más reciente de Solera.');
+      const clean = sanitize(data.state);
+      return {
+        state: clean,
+        summary: {
+          exported: data.exported ? new Date(data.exported) : null,
+          pantry: Object.keys(clean.pantry).length, list: clean.list.length,
+          favs: Object.keys(clean.favs).length, custom: clean.custom.length
+        }
+      };
     },
-    reset() { state = fresh(); persist(); listeners.forEach(fn => fn(state)); }
+    applyBackup(clean) { state = clean; state.updated = Date.now(); persist(); emit(); },
+    reset() { state = fresh(); persist(); emit(); }
   };
 
   // Sincroniza si la app está abierta en dos pestañas
   window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return;
-    try { state = Object.assign(fresh(), JSON.parse(e.newValue)); listeners.forEach(fn => fn(state)); } catch (_) { }
+    try { state = sanitize(JSON.parse(e.newValue)); emit(); } catch (_) { }
   });
 
   // Pide al navegador almacenamiento persistente (evita borrados automáticos)

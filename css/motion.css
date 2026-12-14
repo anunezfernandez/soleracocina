@@ -31,6 +31,12 @@ body.intro-on .hero { --start: 2.4s; }
 [data-reveal="clip"] { clip-path: inset(0 0 100% 0 round 40px); transform: translateY(30px); }
 [data-reveal].in { opacity: 1; transform: none; filter: none; clip-path: inset(0 0 0 0 round 0); }
 
+/* Las tarjetas que se inclinan recuperan su transform 3D una vez aparecidas.
+   .settled se añade por JS al terminar la aparición para no perder el escalonado. */
+.rcard.in, .door.in { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.rcard.settled { transition: transform .5s var(--ease-out), box-shadow .4s; transition-delay: 0s; }
+.door.settled { transition: transform .5s var(--ease-out), border-radius .8s var(--ease-out); transition-delay: 0s; }
+
 /* Parallax controlado por JS mediante --py */
 [data-speed] { transform: translate3d(0, var(--py, 0px), 0); will-change: transform; }
 

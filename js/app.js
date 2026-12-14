@@ -1,6 +1,8 @@
 /* ==========================================================
    Solera · Arranque y enrutado (hash) — funciona abriendo index.html
    directamente, sin servidor.
+   Rutas: #/seccion. Los enlaces #ancla (sin barra) son saltos dentro
+   de la página y no cambian de vista.
    ========================================================== */
 (function () {
   const S = window.SOLERA, { $, $$ } = S.U, Store = S.Store;
@@ -8,6 +10,7 @@
   let current = null, redraw = null;
 
   const App = S.App = {};
+  const isRoute = h => !h || h === '#' || h.startsWith('#/');
 
   App.applyPrefs = function () {
     const st = Store.get();
@@ -30,7 +33,8 @@
   function updateBadge() { $('#listBadge').textContent = Store.get().list.length || ''; }
 
   App.render = function (scrollTop = false) {
-    const name = routes[(location.hash.replace(/^#\/?/, '').split('/')[0]) || 'inicio'] || 'inicio';
+    const hash = isRoute(location.hash) ? location.hash : '';
+    const name = routes[(hash.replace(/^#\/?/, '').split('/')[0]) || 'inicio'] || 'inicio';
     const swap = () => {
       const view = S.Views[name]();
       const main = $('#main');
@@ -48,6 +52,18 @@
     else swap();
   };
 
+  /* Saltos dentro de la página (#main, #hoy…): desplazan sin pasar por el enrutador */
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || isRoute(a.getAttribute('href'))) return;
+    const target = document.getElementById(a.getAttribute('href').slice(1));
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: S.Fx.reduce() ? 'auto' : 'smooth', block: 'start' });
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  });
+
   /* Clics globales: abrir receta y favoritas */
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-open]');
@@ -55,7 +71,10 @@
     const fav = e.target.closest('[data-act="fav"]');
     if (fav) {
       const id = fav.dataset.id;
-      Store.set(s => { s.favs[id] = !s.favs[id]; });
+      // Se guarda sin repintar la vista: solo se actualizan los botones afectados
+      Store.set(s => { s.favs[id] = !s.favs[id]; }, true);
+      S.Views.syncFavs(id);
+      if (current === 'recetas' && S.ui.favs && redraw) redraw();
       S.toast(Store.get().favs[id] ? 'Añadida a favoritas' : 'Quitada de favoritas');
     }
   });
@@ -64,12 +83,17 @@
   Store.on(() => {
     updateBadge();
     const dlg = $('#recipeDialog');
-    if (dlg.open && dlg._redraw) dlg._redraw();
+    if (dlg.open && dlg._sync) dlg._sync();
     if (redraw) redraw();
   });
 
-  addEventListener('hashchange', () => { const d = $('#recipeDialog'); if (d.open) d.close(); App.render(true); });
+  addEventListener('hashchange', () => {
+    if (!isRoute(location.hash)) return;
+    const d = $('#recipeDialog'); if (d.open) d.close();
+    App.render(true);
+  });
   addEventListener('resize', S.U.debounce(movePill, 100));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', App.applyPrefs);
 
   $('#themeBtn').addEventListener('click', () => {
