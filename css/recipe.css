@@ -1,6 +1,5 @@
 /* ==========================================================
-   Solera · Recetas: ficha (opcionales, sustituciones y versiones),
-   filtros y vista en cuadrícula.
+   Solera · Recetas: ficha, filtros y vista en cuadrícula
    ========================================================== */
 
 .rv-banner { grid-column: 1 / -1; display: grid; gap: .6rem; padding: .9rem 1rem; border-radius: 22px 40px 22px 40px;
@@ -63,7 +62,6 @@
 .rv-min small { color: var(--text-2); }
 .times .rv-changed b { color: var(--accent); }
 
-/* --- Dificultad --- */
 .dots i { transition: background .3s, transform .35s var(--ease-spring); }
 .times .dots i { width: 9px; height: 9px; }
 .times.editing { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); }
@@ -75,7 +73,6 @@
 .rv-diffctl .dots i.on { transform: scale(1.1); }
 @media (max-width: 760px) { .rv-diffctl button { width: 32px; height: 32px; } .times.editing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* --- Filtros de Recetas --- */
 .diff-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
 .chip.diff-chip { flex-direction: column; justify-content: center; gap: .3rem; padding: .55rem .4rem .5rem; min-height: 58px; border-radius: 20px; text-align: center; }
 .chip.diff-chip .dots i { width: 8px; height: 8px; }
@@ -83,7 +80,6 @@
 .chip.diff-chip[aria-pressed="true"] .dots i.on { background: var(--accent-ink); }
 #ingSel:not(:empty), #toolSel:not(:empty) { margin-top: .5rem; }
 
-/* --- Vista de Recetas: 2 o 4 columnas (ordenador) --- */
 .view-toggle { display: none; gap: .2rem; padding: .25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .view-toggle button { width: 38px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer;
   transition: background .3s, color .3s, transform .35s var(--ease-spring); }
@@ -116,9 +112,6 @@
 .rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
 .rv-origin .rv-link { text-transform: none; letter-spacing: 0; color: var(--accent); }
 
-/* --- Tarjeta de receta: alineación ---
-   Estilo, tiempo y dificultad en una línea; el título reserva dos líneas para
-   que la línea de datos quede a la misma altura en toda la fila. */
 .rcard .body { display: flex; flex-direction: column; gap: .55rem; }
 .rcard h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   line-height: 1.15; min-height: calc(2 * 1.15em); }

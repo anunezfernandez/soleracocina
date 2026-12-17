@@ -3,15 +3,10 @@
 
    Cuatro etapas inspiradas en el método de trabajo de elBulli:
      1. Producto · 2. Asociar · 3. Técnica y concepto · 4. Ficha
-   Todo son recomendaciones: cualquier ingrediente puede ir en cualquier
-   hueco y en el número que se quiera.
-
    Restricciones: el taller nunca PROPONE ingredientes con alergia,
-   intolerancia o descarte (sugerencias, atajos, conceptos, «Sorpréndeme»).
-   Si los añades tú a mano, se marcan y, en alergias e intolerancias,
-   se pide confirmación.
-
-   Mis creaciones: kind 'lab' (taller) y kind 'recipe' (versiones de recetas).
+   intolerancia o descarte. Si los añades tú, se marcan y, en alergias e
+   intolerancias, se pide confirmación.
+   Mis creaciones: kind 'lab' (taller) y kind 'recipe' (versiones).
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel, D = S.Diet;
@@ -56,7 +51,6 @@
     }, true);
     L.offsets = {}; L.addSlot = ''; L.editSteps = false;
   }
-  /* Confirmación al añadir a mano algo con alergia o intolerancia */
   function okToAdd(id) {
     const z = D.ing(id);
     if (z.level === 'allergy' || z.level === 'intol') return confirm(`${N(id)} — ${D.reason(z)}. ¿Añadirlo igualmente?`);
@@ -74,7 +68,6 @@
     if (!draft().items.length) { Store.set(s => { s.lab.draft = null; }, true); L.stage = 1; render(); }
   }
 
-  /* ---------- Propuestas por afinidad ---------- */
   function score(id, inDish) {
     let s = 0;
     inDish.forEach(x => { const a = Rel.affinity(id, x); s += a === 2 ? 3 : a === 1 ? 1 : a === -1 ? -2 : 0; });
@@ -101,7 +94,6 @@
     return out;
   }
 
-  /* ---------- Técnicas ---------- */
   const prepOf = id => S.labPrepById[id] || S.labPrep[S.ing[id]?.group] || { tech: '', min: 0, note: '' };
   const techOf = (d, id) => (id in d.tech ? d.tech[id] : prepOf(id).tech);
   function minOf(d, id) {
@@ -109,7 +101,6 @@
     return t === p.tech ? p.min : (S.labTechMin[t] || p.min || 0);
   }
 
-  /* ---------- Conceptos creativos ---------- */
   function proposal(d) {
     const c = d.concept, seed = d.cdata.seed || 0, ids = items(d);
     const mains = MAIN_SLOTS.flatMap(s => items(d, s));
@@ -162,7 +153,6 @@
     return { text: '', actions: [] };
   }
 
-  /* ---------- Nombre automático ---------- */
   function autoName(d) {
     const P = items(d, 'proteina'), B = items(d, 'base'), V = items(d, 'verdura'), Sa = items(d, 'salsa');
     const main = P[0] || B[0] || V[0] || d.items[0]?.id;
@@ -178,7 +168,6 @@
   }
   const dishName = d => (d.nameAuto || !d.name ? autoName(d) : d.name);
 
-  /* ---------- Cantidades ---------- */
   function portion(id, slot) {
     if (S.labPortions[id]) return S.labPortions[id];
     const i = S.ing[id];
@@ -195,7 +184,6 @@
   }
   const missingRows = d => ingredientRows(d).filter(r => r.id !== 'sal' && !has(r.id));
 
-  /* ---------- Pasos orientativos ---------- */
   function generateSteps(d) {
     const P = items(d, 'proteina'), B = items(d, 'base'), V = items(d, 'verdura'), Sa = items(d, 'salsa'), A = items(d, 'aroma'), T = items(d, 'toque');
     const g = id => S.ing[id]?.group || '';
@@ -269,12 +257,10 @@
       .sort((a, b) => a.r - b.r || a.n.localeCompare(b.n, 'es')).slice(0, max).map(x => x.id);
   }
 
-  /* ---------- Plantillas ---------- */
   const stageNames = ['Producto', 'Asociar', 'Técnica', 'Ficha'];
   const chipName = id => { const m = D.mark(id); return `${m.icon}${esc(N(id))}${has(id) ? '<i class="home" aria-hidden="true"></i><span class="sr-only"> (lo tienes)</span>' : ''}${m.sr}`; };
   const chipCls = id => D.mark(id).cls;
 
-  /* Aviso del plato en curso si choca con tus restricciones */
   function dishDietNote(d) {
     const dz = D.recipe(d);
     const out = [];
@@ -296,7 +282,7 @@
     const q = U.norm(L.q);
     return `<div class="t-card">
       <h3 class="t-title" tabindex="-1">¿Con qué empiezas?</h3>
-      <p class="muted">Elige el producto de partida. Sobre él se construye el resto del plato.${D.active() ? ' Las propuestas respetan tus restricciones.' : ''}</p>
+      <p class="muted">Elige el producto de partida. Sobre él se construye el resto del plato.</p>
       <div class="search t-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <label class="sr-only" for="tq">Buscar ingrediente de partida</label><input id="tq" class="input" type="search" placeholder="Busca un ingrediente…" value="${esc(L.q)}" autocomplete="off"></div>
       <p class="label" id="tqLbl" style="margin:.9rem 0 .5rem">${q ? 'Resultados' : 'Desde tu cocina'}</p>
@@ -349,7 +335,7 @@
     return `<div class="t-card">
       <div class="t-headrow"><h3 class="t-title" tabindex="-1">Asocia ingredientes</h3>
         <label class="toggle t-only"><input type="checkbox" data-l="only" ${L.only ? 'checked' : ''}> Solo lo que tengo</label></div>
-      <p class="muted">Las propuestas combinan con lo que ya hay en el plato${D.active() ? ' y evitan tus alergias, intolerancias y descartes' : ''}. Son orientativas: añade lo que quieras, donde quieras.</p>
+      <p class="muted">Las propuestas combinan con lo que ya hay en el plato${D.active() ? ' y evitan tus restricciones' : ''}. Son orientativas: añade lo que quieras, donde quieras.</p>
       ${dishDietNote(d)}
       ${cs.length ? `<p class="t-note">⚡ Contraste: ${cs.map(([a, b]) => `${esc(short(a))} y ${esc(short(b))}`).join(' · ')}. Puede ser justo lo que buscas o chocar: pruébalo.</p>` : ''}
       ${SLOTS.map(s => slotHTML(d, s)).join('')}
@@ -394,7 +380,7 @@
         <div class="stepper" role="group" aria-label="Raciones"><button type="button" data-l="serves" data-d="-1" aria-label="Menos raciones">−</button><output aria-live="polite">${d.serves} rac.</output><button type="button" data-l="serves" data-d="1" aria-label="Más raciones">+</button></div></div>
       <ul class="ing-list">${rows.map(r => { const no = r.id !== 'sal' && !has(r.id), m = D.mark(r.id); return `<li class="${no ? 'no' : ''} ${m.cls}"><span title="${esc(m.title)}">${m.icon}${esc(N(r.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}${m.sr}</span><span>${U.fmtQty(r.qty, r.unit)}</span></li>`; }).join('')}</ul>
       <p class="t-hint">Cantidades orientativas por ración. Ajústalas a tu gusto.</p>
-      <p class="t-hint"><b>Alérgenos:</b> ${alg.contains.length ? esc(alg.contains.map(k => S.allergens[k]).join(', ')) : 'ninguno de declaración obligatoria'}${alg.may.length ? ` · puede contener ${esc(alg.may.map(k => low(S.allergens[k])).join(', '))}` : ''}.</p>
+      ${alg.contains.length ? `<div class="alg-mini"><span class="label">Alérgenos</span><span class="alg-mini-row">${alg.contains.map(k => `<span class="alg-mini-it" title="${esc(S.allergens[k])}">${D.icon(k, 'xs')}${esc(S.allergens[k])}</span>`).join('')}</span></div>` : ''}
       ${d.concept !== 'clasico' ? `<p class="t-note">${c.icon} Concepto: <b>${esc(c.name)}</b>. ${esc(proposal(d).text)}</p>` : ''}
       <div class="t-headrow" style="margin-top:1.2rem"><span class="label">Elaboración</span>
         <div class="row">${d.steps ? '<button type="button" class="btn small soft" data-l="resetsteps">Pasos automáticos</button>' : ''}<button type="button" class="btn small soft" data-l="editsteps" aria-pressed="${L.editSteps}">${L.editSteps ? 'Listo' : '✎ Editar pasos'}</button></div></div>
@@ -414,7 +400,6 @@
     </div>`;
   }
 
-  /* ---------- Repintado ---------- */
   function render(focusStage) {
     if (!taller || !taller.isConnected) return;
     const d = draft();
@@ -438,7 +423,6 @@
   }
   function go(stage) { L.stage = Math.min(4, Math.max(1, stage)); L.addSlot = ''; L.editSteps = false; render(true); }
 
-  /* ---------- Mis creaciones ---------- */
   const isVariant = c => c.kind === 'recipe';
   function creationToBuy(c) {
     if (isVariant(c)) return Store.toBuy(c).map(i => ({ id: i.id, qty: i.qty, unit: i.unit }));
@@ -472,7 +456,6 @@
     if (fkey) { const el = creationsBox.querySelector(fkey); el && !el.disabled && el.focus({ preventScroll: true }); }
   }
 
-  /* ---------- Acciones ---------- */
   function startWith(id) {
     if (!Store.knownIng(id)) return;
     if (!draft()) { if (!okToAdd(id)) return; newDraft(id); go(2); return; }
@@ -601,7 +584,6 @@
     }
   }
 
-  /* ---------- API ---------- */
   S.Lab = {
     mount(r) {
       root = r; taller = $('#taller', r); creationsBox = $('#creations', r);

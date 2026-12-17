@@ -1,10 +1,7 @@
 /* ==========================================================
    Solera · Estilos de cocina
-   Cada receta oficial pertenece a un estilo. Sustituye al antiguo
-   «origen» en tarjetas y filtros; el origen concreto (Córdoba,
-   Antequera…) se sigue mostrando como detalle en la ficha.
-   Para cambiar el estilo de una receta, basta con moverla de lista.
-   Una receta que no aparezca en ninguna lista se considera «De diario».
+   Cada receta oficial pertenece a un estilo. Para cambiar el estilo de una
+   receta, basta con moverla de lista. Sin lista = «De diario».
    ========================================================== */
 window.SOLERA = window.SOLERA || {};
 

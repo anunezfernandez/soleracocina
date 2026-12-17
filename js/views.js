@@ -9,9 +9,10 @@
   const V = S.Views = {};
   const ui = S.ui = {
     q: '', cats: new Set(), diffs: new Set(), cuis: new Set(), ings: new Set(), tools: new Set(), mine: false, can: false, favs: false, maxTime: 0, sort: 'match', explore: 'ajo', filtersOpen: false,
-    apt: true, hideNo: false,   // restricciones: «Solo aptas para mí» (por defecto) y «Ocultar las que llevan descartes»
+    apt: true, hideNo: false,
     mapQ: '', mapFam: '', kitQ: '', kitFam: ''
   };
+  const DIET_URL = '#/datos/restricciones';
 
   const icon = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -25,14 +26,12 @@
   const favLabel = (on, name) => `${on ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${name}`;
   V.openRecipe = id => S.RecipeSheet && S.RecipeSheet.open(id);
 
-  /* Chip de ingrediente con la marca de tus restricciones */
   const ingChip = (i, attrs, pressed) => {
     const m = D.mark(i.id);
     return `<button type="button" class="chip have ${i.star ? 'star' : ''} ${m.cls}" ${attrs} aria-pressed="${pressed}" title="${esc(m.title || i.flavor || '')}">${m.icon}${esc(i.name)}${m.sr}</button>`;
   };
   const dietLegend = () => `<span class="dz-leg"><span class="dz-ico" aria-hidden="true">⛔</span> alergia</span><span class="dz-leg"><span class="dz-ico" aria-hidden="true">⚠</span> intolerancia</span><span class="dz-leg"><span class="dz-ico" aria-hidden="true">🚫</span> no te gusta</span><span class="dz-leg"><span class="dz-ico" aria-hidden="true">🔎</span> revisa la etiqueta</span>`;
 
-  /* ---------- Filtros de ingredientes compartidos (Laboratorio y Mi cocina) ---------- */
   const MINE = '__mine';
   const matches = (item, q) => !q || U.norm(item.name).includes(q) || (item.alias || []).some(a => U.norm(a).includes(q));
 
@@ -161,7 +160,7 @@
           <div>
             <span class="eyebrow fade-up" style="--d:0">Recetario personal · Hecho en el sur</span>
             <h1><span class="line"><span style="--d:1">Cocina</span></span><span class="line"><span style="--d:2">con <em>sol</em>,</span></span><span class="line"><span style="--d:3">come <em>del mundo</em>.</span></span></h1>
-            <p class="hero-lead fade-up" style="--d:4">Tu despensa, tus utensilios y ${S.recipes.length} recetas que se adaptan a lo que tienes y a lo que puedes comer. Sin cuentas ni servidores: todo vive en tu ordenador.</p>
+            <p class="hero-lead fade-up" style="--d:4">Tu despensa, tus utensilios y ${S.recipes.length} recetas que se adaptan a lo que tienes. Sin cuentas ni servidores: todo vive en tu ordenador.</p>
             <div class="hero-cta fade-up" style="--d:5">
               <a class="btn magnetic" href="#/recetas">Explorar recetas <span class="arrow" aria-hidden="true">→</span></a>
               <a class="btn ghost magnetic" href="#/cocina">Configurar mi cocina</a>
@@ -185,7 +184,7 @@
       <section class="section" id="hoy" tabindex="-1">
         <div class="wrap">
           <div class="section-head"><div><span class="eyebrow" data-reveal="left">Tu cocina hoy</span><h2 data-reveal="up">Lo que tienes, <em>a la vista</em>.</h2></div>
-            ${D.active() ? `<p data-reveal="up">Las cifras tienen en cuenta tus restricciones: ${apt.length} de ${S.recipes.length} recetas son aptas para ti. <a href="#/cocina/restricciones">Revisarlas</a>.</p>` : ''}</div>
+            ${D.active() ? `<p data-reveal="up">Las cifras tienen en cuenta tus restricciones: ${apt.length} de ${S.recipes.length} recetas son aptas para ti. <a href="${DIET_URL}">Revisarlas</a>.</p>` : ''}</div>
           <div class="stats">
             <div class="stat" data-reveal="up" style="--stagger:0"><b data-count="${can}">${can}</b><span>recetas que puedes hacer ya</span></div>
             <div class="stat" data-reveal="up" style="--stagger:1"><b data-count="${Object.values(st.pantry).filter(Boolean).length}">0</b><span>productos en tu despensa</span></div>
@@ -242,9 +241,6 @@
       if ((ui.apt && !dz.apt) || (ui.hideNo && dz.disliked.length)) { hidden++; return false; }
       return true;
     });
-    /* «Lo que tengo»: primero las aptas; dentro, las que se pueden hacer ya y
-       después las que les falta 1, 2, 3… (ingredientes esenciales y utensilios).
-       A igualdad, la más rápida y después por nombre. */
     const lacks = r => Store.missing(r).length + Store.missingTools(r).length;
     const notApt = r => D.apt(r) ? 0 : 1;
     const sorters = {
@@ -258,9 +254,9 @@
   const activeFilters = () => ui.cats.size + ui.diffs.size + ui.cuis.size + ui.ings.size + ui.tools.size + (ui.mine ? 1 : 0) + (ui.can ? 1 : 0) + (ui.favs ? 1 : 0) + (ui.maxTime ? 1 : 0) + (ui.hideNo ? 1 : 0);
 
   function dietBlockHTML() {
-    if (!D.active()) return `<div class="dz-filter"><span class="label">Tus restricciones</span>
-      <p class="muted" style="margin:.4rem 0 0;font-size:.9rem">No tienes alergias, intolerancias ni descartes. <a href="#/cocina/restricciones">Configúralos en Mi cocina</a>.</p></div>`;
-    return `<div class="dz-filter"><div class="row" style="justify-content:space-between"><span class="label">Tus restricciones</span><a class="dz-edit" href="#/cocina/restricciones">Editar</a></div>
+    if (!D.active()) return `<div class="dz-filter"><span class="label">Alergias e intolerancias</span>
+      <p class="muted" style="margin:.4rem 0 0;font-size:.9rem">No tienes ninguna configurada. <a href="${DIET_URL}">Configúralas en Ajustes</a>.</p></div>`;
+    return `<div class="dz-filter"><div class="row" style="justify-content:space-between"><span class="label">Tus restricciones</span><a class="dz-edit" href="${DIET_URL}">Cambiar en Ajustes</a></div>
       <div class="chips" style="margin:.5rem 0 .7rem">${D.summaryHTML()}</div>
       <label class="toggle"><input type="checkbox" id="fApt" ${ui.apt ? 'checked' : ''}> Solo recetas aptas para mí</label>
       <label class="toggle"><input type="checkbox" id="fNo" ${ui.hideNo ? 'checked' : ''} ${Store.get().diet.disliked.length ? '' : 'disabled'}> Ocultar las que llevan algo que no me gusta</label></div>`;
@@ -443,23 +439,18 @@
         const drawExplorer = () => {
           const i = S.ing[ui.explore] || S.ing.ajo;
           const rs = S.recipes.filter(r => r.ings.some(x => x.id === i.id));
-          const z = D.ing(i.id);
           const pairChip = p => { const m = D.mark(p); return `<button type="button" class="chip ${m.cls}" data-explore="${p}" title="${esc(m.title)}">${m.icon}${esc(N(p))}${m.sr}</button>`; };
           $('#explorer', root).innerHTML = `
             <div class="row" style="justify-content:space-between"><span class="center">${esc(i.name)}</span><span class="pill ${Store.has(i.id) ? 'ok' : 'warn'}">${Store.has(i.id) ? 'Lo tienes' : 'No lo tienes'}</span></div>
-            <p class="muted" style="margin:1rem 0 .4rem">${esc(i.flavor)} · ${esc(S.families[i.fam].name)}</p>
-            ${D.allergenLine(i.id)}
-            ${z.level ? `<p class="dz-status ${z.level === 'check' ? 'dz-chk' : D.KINDS[{ allergy: 'allergies', intol: 'intolerances', dislike: 'disliked' }[z.level]].cls}">${z.level === 'check' ? '🔎' : D.KINDS[{ allergy: 'allergies', intol: 'intolerances', dislike: 'disliked' }[z.level]].icon} ${esc(D.reason(z))}</p>` : ''}
-            <div class="row" style="margin:.8rem 0 1.2rem;gap:.5rem">
-              <button type="button" class="btn small soft" data-to-lab="${i.id}">＋ Al taller</button>
-            </div>
-            <span class="label">Tus restricciones</span>${D.ingButtonsHTML(i.id)}
-            <span class="label" style="display:block;margin-top:1.2rem">Combina con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.pairs.map(pairChip).join('') || '<span class="muted">Todo</span>'}</div>
+            <p class="muted" style="margin:1rem 0">${esc(i.flavor)} · ${esc(S.families[i.fam].name)}</p>
+            ${D.ingNotice(i.id)}
+            <button type="button" class="btn small soft" data-to-lab="${i.id}" style="margin-bottom:1.2rem">＋ Al taller</button><br>
+            <span class="label">Combina con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.pairs.map(pairChip).join('') || '<span class="muted">Todo</span>'}</div>
             ${i.contrast.length ? `<span class="label">Contrasta con</span><div class="chips" style="margin:.5rem 0 1.2rem">${i.contrast.map(p => `<button type="button" class="chip missing" data-explore="${p}">${esc(N(p))}</button>`).join('')}</div>` : ''}
             ${rs.length ? `<span class="label">Recetas</span><div class="chips" style="margin-top:.5rem">${rs.slice(0, 8).map(r => { const dz = D.recipe(r); return `<button type="button" class="chip ${dz.apt ? '' : 'dz-al'}" data-open="${r.id}">${dz.apt ? r.emoji : '⛔'} ${esc(r.name)}</button>`; }).join('')}</div>` : ''}`;
         };
         const drawMap = () => {
-          $('#famBlocks', root).innerHTML = fams.map(([k, f]) => `<div class="fam in" data-fam="${k}" style="--h:${f.hue}"><h3>${f.name}</h3><div class="chips">
+          $('#famBlocks', root).innerHTML = fams.map(([k, f]) => `<div class="fam" data-fam="${k}" style="--h:${f.hue}"><h3>${f.name}</h3><div class="chips">
             ${byFam[k].map(i => ingChip(i, `data-explore="${i.id}"`, Store.has(i.id))).join('')}</div></div>`).join('');
           $('#mleg', root).innerHTML = D.active() ? dietLegend() : '';
           filterMap();
@@ -506,11 +497,10 @@
       title: 'Mi cocina',
       html: `
       <section class="page-hero"><div class="wrap">${sunDeco(95)}
-        <span class="eyebrow">Despensa, nevera, utensilios y restricciones</span>
+        <span class="eyebrow">Despensa, nevera y utensilios</span>
         <h1 data-reveal="up">Mi <em>cocina</em></h1>
-        <p data-reveal="up">Marca lo que tienes y lo que no puedes o no quieres comer. Las recetas, la lista de la compra y el laboratorio se ajustan a ello.</p>
+        <p data-reveal="up">Marca lo que tienes. Las recetas, la lista de la compra y el laboratorio se ajustan a ello. Al comprar algo de la lista, se añade aquí solo.</p>
       </div></section>
-      <section class="wrap" style="padding-bottom:1.4rem">${D.editorHTML()}</section>
       <section class="wrap" style="padding-bottom:3rem">
         <div class="filterbar" role="search" aria-label="Filtrar productos">
           <div class="search">${icon.search}<label class="sr-only" for="pq">Buscar en mi cocina</label><input id="pq" class="input" type="search" placeholder="Buscar producto…" value="${esc(ui.kitQ)}" autocomplete="off"></div>
@@ -526,7 +516,6 @@
             <div class="field" style="flex:1;min-width:min(100%,180px)"><label for="cf">Categoría</label><select id="cf" class="input"><option value="">Mis productos (sin categoría)</option>${Object.entries(S.families).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join('')}</select></div>
             <div class="field" style="flex:1;min-width:min(100%,160px)"><label for="cs">Sección del súper</label><select id="cs" class="input">${S.sections.map(s => `<option>${s}</option>`).join('')}</select></div>
             <button class="btn">Añadir</button></div>
-          <p class="muted" style="font-size:.85rem;margin:.8rem 0 0">Solera no conoce los alérgenos de tus productos propios: si tienes alergias o intolerancias, se marcarán con 🔎 para que revises la etiqueta.</p>
         </form>
         <div class="shelf" style="margin-top:1.4rem" data-reveal="up"><h3>Utensilios <small id="tcount"></small></h3><div class="chips" id="toolChips"></div></div>
       </section>`,
@@ -554,7 +543,6 @@
         const draw = () => {
           const st = Store.get(), q = U.norm(ui.kitQ), g = groups();
           drawDropdown(g);
-          D.refreshEditor(root);
           const shelf = (key, name, hue, items, mine) => {
             const its = items.filter(i => matches(i, q));
             if (!its.length) return '';
@@ -606,9 +594,7 @@
           Store.set(s => { s.custom.push({ id, name, section: $('#cs', root).value, fam }); s.pantry[id] = true; });
           $('#cn', root).value = ''; S.toast(`«${name}» añadido a ${fam ? S.families[fam].name : 'Mis productos'}`);
         });
-        D.mountEditor(root);
         draw();
-        if (location.hash.split('/')[2] === 'restricciones') setTimeout(() => { const p = $('#dietPanel', root); p.scrollIntoView({ block: 'start', behavior: S.Fx.reduce() ? 'auto' : 'smooth' }); p.focus({ preventScroll: true }); }, 60);
         return draw;
       }
     };
@@ -684,30 +670,29 @@
     };
   };
 
-  /* ================= DATOS Y AJUSTES ================= */
+  /* ================= AJUSTES ================= */
   V.datos = function () {
     const st = Store.get();
     return {
-      title: 'Datos y ajustes',
+      title: 'Ajustes',
       html: `
       <section class="page-hero"><div class="wrap">${sunDeco(30)}
         <span class="eyebrow">Tus datos son tuyos</span>
         <h1 data-reveal="up">Datos y <em>ajustes</em></h1>
         <p data-reveal="up">Solera guarda todo en el almacenamiento local de este navegador. No hay servidor ni cuenta. Los datos se mantienen aunque cierres el navegador o apagues el ordenador, siempre que abras la app desde la misma dirección y con el mismo navegador.</p>
       </div></section>
-      <section class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));padding-bottom:3rem;align-items:start">
-        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Un único archivo con todo: despensa, productos propios, alergias, intolerancias y descartes, favoritas, recetas hechas, lista de la compra y Mis creaciones. Sirve para pasar los datos a otro navegador u ordenador.</p>
+      <section class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start">
+        <div class="shelf" data-reveal="up"><h3>Copia de seguridad</h3><p class="muted">Un único archivo con todo: despensa, productos propios, alergias e intolerancias, favoritas, recetas hechas, lista de la compra y Mis creaciones.</p>
           <div class="row"><button type="button" class="btn" id="exp">Exportar copia</button><label class="btn soft" for="imp" tabindex="0">Importar copia</label><input type="file" id="imp" accept="application/json,.json" class="sr-only"></div>
           <p class="muted" style="font-size:.85rem;margin-top:1rem">Última modificación: ${new Date(st.updated).toLocaleString('es-ES')}</p></div>
         <div class="shelf" data-reveal="up" style="--stagger:1"><h3>Apariencia</h3>
           <div class="field"><label for="th">Tema</label><select id="th" class="input"><option value="auto">Automático (sistema)</option><option value="light">Día</option><option value="dark">Noche andaluza</option></select></div>
           <label class="toggle" style="margin-top:1rem"><input type="checkbox" id="rm" ${st.motion === 'reduce' ? 'checked' : ''}> Reducir animaciones</label>
           <p class="muted" style="font-size:.85rem;margin-top:.8rem">Si tu sistema tiene activado «reducir movimiento», Solera lo respeta automáticamente.</p></div>
-        <div class="shelf" data-reveal="up" style="--stagger:2"><h3>Restricciones alimentarias</h3><p class="muted">${D.active() ? `Tienes ${D.count()} ${D.count() === 1 ? 'restricción' : 'restricciones'} activas.` : 'No tienes alergias, intolerancias ni descartes.'}</p>
-          <a class="btn soft" href="#/cocina/restricciones">${D.active() ? 'Revisarlas' : 'Configurarlas'}</a></div>
-        <div class="shelf" data-reveal="up" style="--stagger:3"><h3>Empezar de cero</h3><p class="muted">Borra todos los datos guardados, incluidas tus creaciones y restricciones, y vuelve a la configuración inicial. Exporta antes una copia si quieres conservarlos.</p>
+        <div class="shelf" data-reveal="up" style="--stagger:2"><h3>Empezar de cero</h3><p class="muted">Borra todos los datos guardados, incluidas tus creaciones y restricciones, y vuelve a la configuración inicial. Exporta antes una copia si quieres conservarlos.</p>
           <button type="button" class="btn ghost" id="rst">Restablecer</button></div>
       </section>
+      <section class="wrap" style="padding:1.4rem 0 3rem">${D.settingsHTML()}</section>
       <p class="wrap muted" style="font-size:.85rem;padding-bottom:1rem">Solera v${S.VERSION} · Si encuentras un error, indica esta versión al comunicarlo.</p>`,
       mount(root) {
         $('#th', root).value = st.theme;
@@ -724,11 +709,17 @@
           catch (err) { S.toast(err.message || 'El archivo no es una copia válida de Solera'); return; }
           const s = parsed.summary;
           const when = s.exported && !isNaN(s.exported) ? ` del ${s.exported.toLocaleDateString('es-ES')}` : '';
-          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones\n· ${s.diet} restricciones alimentarias\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
+          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones\n· ${s.diet} alergias, intolerancias y descartes\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
           if (!ok) return;
           Store.applyBackup(parsed.state); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render();
         });
         $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera, incluidas tus creaciones y restricciones?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
+        D.mountSettings(root);
+        if (location.hash.split('/')[2] === 'restricciones') setTimeout(() => {
+          const p = $('#dietPanel', root); p.classList.add('in');
+          p.scrollIntoView({ block: 'start', behavior: S.Fx.reduce() ? 'auto' : 'smooth' }); p.focus({ preventScroll: true });
+        }, 80);
+        return () => D.refreshSettings(root);
       }
     };
   };

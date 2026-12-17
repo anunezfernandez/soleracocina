@@ -11,15 +11,10 @@
      al        alérgenos que CONTIENE (14 de declaración obligatoria en la UE)
      may       alérgenos que PUEDE contener según marca o trazas habituales
      compound  producto elaborado: su composición depende del fabricante.
-               Solera nunca lo considerará «sin alérgenos» sin leer la etiqueta.
      subs      sustitutos: [id, proporción, encaje, nota, factor de tiempo]
-               proporción 0 = la cantidad depende de la receta
-               encaje 1 = directa · 2 = con ajustes
-               factor de tiempo: multiplica el tiempo de cocción (1 = igual)
      shelf     días aproximados de conservación tras la compra
      pack      [cantidad, unidad, precio orientativo €] del envase habitual
-     eq        equivalencias a la unidad del envase: { ud: 150 } = 1 ud son 150 g.
-               Si el envase es en ml, cda (15 ml) y cdta (5 ml) se convierten solas.
+     eq        equivalencias a la unidad del envase
      alias     otros nombres con los que el usuario puede escribirlo
 
    Precios y días de conservación son ORIENTATIVOS (España, 2026).
@@ -65,10 +60,12 @@ SOLERA.groups = {
   endulzante: 'Endulzantes', chocolate: 'Chocolate', harina: 'Harinas y levaduras', sal: 'Sal'
 };
 
-/* 14 alérgenos de declaración obligatoria (Reglamento UE 1169/2011, anexo II) */
+/* 14 alérgenos de declaración obligatoria (Reglamento UE 1169/2011, anexo II).
+   Nombres cortos como en las cartas de los restaurantes; la descripción
+   completa y los iconos están en js/diet.js. */
 SOLERA.allergens = {
   gluten: 'Gluten', crustaceos: 'Crustáceos', huevo: 'Huevo', pescado: 'Pescado', cacahuete: 'Cacahuete',
-  soja: 'Soja', leche: 'Leche', frutos_cascara: 'Frutos de cáscara', apio: 'Apio', mostaza: 'Mostaza',
+  soja: 'Soja', leche: 'Lácteos', frutos_cascara: 'Frutos de cáscara', apio: 'Apio', mostaza: 'Mostaza',
   sesamo: 'Sésamo', sulfitos: 'Sulfitos', altramuces: 'Altramuces', moluscos: 'Moluscos'
 };
 

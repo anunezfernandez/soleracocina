@@ -1,10 +1,7 @@
 /* ==========================================================
    Solera · Datos del taller creativo (laboratorio)
-
-   El taller sigue el método de trabajo de elBulli adaptado a casa:
-   1. Producto · 2. Asociar · 3. Técnica y concepto · 4. Ficha.
-   Todo lo que hay aquí son RECOMENDACIONES. El usuario puede añadir
-   cualquier ingrediente a cualquier hueco y en la cantidad que quiera.
+   Todo son RECOMENDACIONES: el usuario puede añadir cualquier ingrediente
+   a cualquier hueco y en la cantidad que quiera.
    ========================================================== */
 window.SOLERA = window.SOLERA || {};
 
@@ -48,7 +45,6 @@ SOLERA.labKits = {
   'Magreb': ['comino', 'canela', 'limon', 'pimenton']
 };
 
-/* Afinidades adicionales (se aplican en los dos sentidos) */
 SOLERA.pairsExtra = [
   ['pollo','champinones'],['pollo','arroz'],['pollo','cuscus'],['pollo','pimiento'],['pollo','cebolla'],['pollo','yogur'],['pollo','nata'],
   ['pollo','tomate_triturado'],['pollo','espinacas'],['pollo','calabacin'],['pollo','leche_coco'],['pollo','jengibre'],['pollo','pimenton'],

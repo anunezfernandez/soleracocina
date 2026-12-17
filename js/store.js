@@ -1,12 +1,11 @@
 /* ==========================================================
    Solera · Utilidades, relaciones entre ingredientes y persistencia local
-   Los datos se guardan en localStorage del navegador: sobreviven a cerrar
-   el navegador y apagar el equipo. Copia de seguridad exportable en JSON
-   (un único archivo con todo: despensa, lista, restricciones, creaciones…).
+   Los datos se guardan en localStorage del navegador. Copia de seguridad
+   exportable en JSON (un único archivo con todo).
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '2.0.0';
+  S.VERSION = '2.1.0';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -65,9 +64,6 @@
   /* ---------- Relaciones entre ingredientes ---------- */
   const Rel = S.Rel = {
     subs(id) { return (S.ing[id]?.subs || []).filter(s => S.ing[s.to]).sort((a, b) => (a.fit === 'directa' ? 0 : 1) - (b.fit === 'directa' ? 0 : 1)); },
-    sameGroup(id) { const g = S.ing[id]?.group; return g ? Object.values(S.ing).filter(i => i.group === g && i.id !== id).map(i => i.id) : []; },
-    byRole(role) { return Object.values(S.ing).filter(i => i.roles.includes(role)).map(i => i.id); },
-    byGroup(group) { return Object.values(S.ing).filter(i => i.group === group).map(i => i.id); },
     affinity(a, b) {
       const A = S.ing[a], B = S.ing[b];
       if (!A || !B || a === b) return 0;
@@ -80,8 +76,8 @@
       if (!i) return { contains: [], may: [], compound: true, unknown: true };
       return { contains: [...i.al], may: [...i.may], compound: i.compound, unknown: false };
     },
-    /* Alérgenos de una receta o versión: solo cuentan los ingredientes esenciales
-       y los opcionales marcados; los desmarcados se devuelven aparte (ifAdded). */
+    /* Alérgenos de una receta: esenciales + opcionales marcados;
+       los opcionales desmarcados se devuelven aparte (ifAdded). */
     recipeAllergens(r) {
       const contains = new Set(), may = new Set(), compound = [], unknown = [], ifAdded = {};
       r.ings.forEach(ing => {
@@ -92,7 +88,8 @@
         if (a.unknown) unknown.push(ing.id); else if (a.compound) compound.push(ing.id);
       });
       contains.forEach(x => may.delete(x));
-      return { contains: [...contains], may: [...may], compound, unknown, ifAdded };
+      const order = Object.keys(S.allergens), byOrder = (a, b) => order.indexOf(a) - order.indexOf(b);
+      return { contains: [...contains].sort(byOrder), may: [...may].sort(byOrder), compound, unknown, ifAdded };
     },
     toPackUnit(id, qty, unit) {
       const i = S.ing[id];
@@ -102,16 +99,10 @@
       if (i.eq[unit]) return { qty: qty * i.eq[unit], unit: base };
       if (base === 'ml' && (unit === 'cda' || unit === 'cdta')) return { qty: qty * (unit === 'cda' ? 15 : 5), unit: 'ml' };
       return null;
-    },
-    isPerishable(id) { return (S.ing[id]?.shelf ?? 365) <= 7; }
+    }
   };
 
-  /* ---------- Estado persistente ----------
-     v1: despensa, utensilios, productos propios, favoritas, hechas, lista, tema
-     v2: + restricciones alimentarias (diet) y laboratorio
-     v3: + plato en construcción del taller (lab.draft) y creaciones guardadas
-     Copia formato 4: versiones de recetas (kind: 'recipe'), dificultad propia,
-     vista de Recetas (cols) y, desde v2.0.0, restricciones en uso. */
+  /* ---------- Estado persistente ---------- */
   const KEY = 'solera.state.v1';
   const STATE_VERSION = 3;
   const BACKUP_FORMAT = 4;
@@ -122,8 +113,9 @@
     custom: [],
     favs: {}, done: {},
     list: [],
-    /* Restricciones: allergies e intolerances admiten claves de alérgeno
-       (p. ej. 'gluten') o ids de ingrediente; disliked, solo ingredientes. */
+    /* Restricciones: allergies e intolerances guardan claves de los 14
+       alérgenos (p. ej. 'gluten') y, como excepción, ingredientes que no
+       pertenecen a ninguno de ellos («Otros alimentos»). disliked: ingredientes. */
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
     lab: { draft: null },
     creations: [],
@@ -263,15 +255,22 @@
       });
     }
 
-    /* Restricciones: una misma clave no puede estar a la vez en alergias e
-       intolerancias (gana alergia); un ingrediente con alergia o intolerancia
-       no se repite en descartes. */
+    /* Restricciones. Desde v2.1.0, una alergia o intolerancia a un ingrediente
+       que pertenece a uno de los 14 alérgenos se convierte en ese alérgeno
+       (gambas → crustáceos, queso → lácteos), como en las cartas.
+       Una clave solo vive en un nivel (gana la alergia). */
     if (isObj(raw.diet)) {
       const alKeys = new Set(Object.keys(S.allergens));
-      const ingList = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(knownIng))].slice(0, 200) : [];
-      const alOrIng = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(x => alKeys.has(x) || knownIng(x)))].slice(0, 200) : [];
-      const allergies = alOrIng(raw.diet.allergies);
-      const intolerances = alOrIng(raw.diet.intolerances).filter(x => !allergies.includes(x));
+      const toKeys = v => (Array.isArray(v) ? v : []).flatMap(x => {
+        const k = fix(str(x, 45));
+        if (alKeys.has(k)) return [k];
+        if (S.ing[k] && S.ing[k].al.length) return S.ing[k].al;
+        return knownIng(k) ? [k] : [];
+      });
+      const uniq = a => [...new Set(a)].slice(0, 200);
+      const allergies = uniq(toKeys(raw.diet.allergies));
+      const intolerances = uniq(toKeys(raw.diet.intolerances)).filter(x => !allergies.includes(x));
+      const ingList = v => Array.isArray(v) ? uniq(v.map(x => fix(str(x, 45))).filter(knownIng)) : [];
       const disliked = ingList(raw.diet.disliked).filter(x => !allergies.includes(x) && !intolerances.includes(x));
       base.diet = { allergies, intolerances, disliked, liked: ingList(raw.diet.liked) };
     }
@@ -318,18 +317,15 @@
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
     has: id => !!state.pantry[id],
-    hasTool: id => !!state.tools[id],
     ingName: id => S.ing[id]?.name || state.custom.find(c => c.id === id)?.name || id,
     findByName: name => findByName(name),
     knownIng: id => !!S.ing[id] || state.custom.some(c => c.id === id),
     sanitizeDish: d => sanitizeDish(d, Store.knownIng),
     sanitizeVariant: d => sanitizeVariant(d, Store.knownIng),
 
-    /* Lo que falta: solo ingredientes ESENCIALES. */
     missing(r) { return r.ings.filter(i => i.id !== 'sal' && !i.opt && !state.pantry[i.id]); },
     missingTools(r) { return r.tools.filter(t => !state.tools[t]); },
     canMake(r) { return !Store.missing(r).length && !Store.missingTools(r).length; },
-    /* Lista de la compra: esenciales que faltan + opcionales marcados que faltan */
     toBuy(r, onMap) {
       return r.ings.filter(i => i.id !== 'sal' && !state.pantry[i.id] && (!i.opt || (onMap ? onMap[i.id] !== false : i.on !== false)));
     },

@@ -47,7 +47,6 @@
   .nav .badge { top: 0; right: 0; }
   .top-actions { margin-left: auto; }
   body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-  /* backdrop-filter convierte la cabecera en el contenedor de los elementos fijos */
   .topbar.scrolled { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
 }
 @media (max-width: 380px) {
@@ -90,7 +89,6 @@ body.intro-on .announce-box { animation-delay: 2.2s; }
 
 .hills { position: absolute; inset: auto 0 0; height: 260px; z-index: -1; pointer-events: none; }
 .hills svg { position: absolute; bottom: 0; width: 100%; height: 100%; }
-.hills path { transition: fill .5s; }
 
 .scroll-cue { position: absolute; left: 50%; bottom: 1.4rem; transform: translateX(-50%); z-index: 3; display: grid; justify-items: center; gap: .3rem; font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--azahar); text-decoration: none; }
 .scroll-cue i { width: 26px; height: 42px; border: 2px solid currentColor; border-radius: 14px; position: relative; }
@@ -118,8 +116,6 @@ body.intro-on .announce-box { animation-delay: 2.2s; }
 .grid { display: grid; gap: 1.4rem; }
 .grid.cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
 .grid.cards:has(> .door) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
-.grid.two { grid-template-columns: 1fr 1fr; }
-@media (max-width: 480px) { .grid.two { grid-template-columns: 1fr; } }
 
 .split { display: grid; grid-template-columns: 340px 1fr; gap: 2rem; align-items: start; }
 .split.even { grid-template-columns: 1fr 1fr; }

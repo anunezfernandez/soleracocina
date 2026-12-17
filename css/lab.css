@@ -2,9 +2,7 @@
    Solera · Taller creativo del laboratorio
    ========================================================== */
 
-/* Norma: el panel mide como máximo dos veces el alto de la pantalla.
-   El contenido de la etapa (.t-stage) se desplaza por dentro cuando supera
-   ese límite; al llegar al principio o al final, el gesto sigue con la página. */
+/* Norma: el panel mide como máximo dos veces el alto de la pantalla. */
 .lab.taller { display: flex; flex-direction: column; max-height: calc(200vh - var(--header-h) - 2rem); max-height: calc(200dvh - var(--header-h) - 2rem); }
 .lab.taller > .eyebrow { align-self: flex-start; }
 .t-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: auto; scroll-behavior: auto;
@@ -44,7 +42,6 @@
 .t-newbtn { border: 1.5px solid rgba(255, 255, 255, .3); background: transparent; color: #F4EADB; border-radius: 999px; padding: .4rem .9rem; min-height: 40px; cursor: pointer; font-weight: 500; transition: background .3s; }
 .t-newbtn:hover { background: rgba(255, 255, 255, .12); }
 
-/* Tarjeta crema del taller: paleta clara fija también en tema oscuro */
 .t-card { --surface: #FFFDF8; --bg-2: #F1E4CE; --text: #2A1C13; --text-2: #5C4636; --line: rgba(42, 28, 19, .16);
   --accent: #A43B26; --accent-ink: #FFF7EC; --ok: #56662A; --surface-2: #F1E4CE;
   padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 28px 64px 28px 64px; background: #F4EADB; color: var(--text);

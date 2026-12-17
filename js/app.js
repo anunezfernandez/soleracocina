@@ -44,7 +44,7 @@
       $$('.nav a').forEach(a => { if (a.dataset.route === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
       movePill();
       S.Fx.scan(main);
-      if (scrollTop && !view.keepScroll) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+      if (scrollTop) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
       S.Fx.refresh();
     };
     const changed = current !== name; current = name;

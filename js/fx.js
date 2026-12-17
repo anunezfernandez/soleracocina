@@ -30,7 +30,6 @@
     setTimeout(end, 2600);
   };
 
-  /* Apariciones: IntersectionObserver + comprobación por posición + red de seguridad */
   const settle = el => {
     if (!el.matches('.rcard, .door')) return;
     const delay = reduce() ? 0 : 1250 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;

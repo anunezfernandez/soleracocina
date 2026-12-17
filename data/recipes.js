@@ -3,15 +3,10 @@
 
    Ingredientes: [id, cantidad, unidad, 'opt']
      · cantidad 0 = al gusto
-     · unidades contables en singular (diente, lata, lomo…): el plural se forma solo
-     · 'opt' = OPCIONAL: el plato sigue siendo el mismo sin él. No cuenta
-       para «Puedes hacerla ya» ni para «Faltan N». Para marcar o desmarcar
-       un ingrediente como opcional, basta con añadir o quitar 'opt'.
+     · 'opt' = OPCIONAL: el plato sigue siendo el mismo sin él.
    Pasos: "texto|minutos" activa un temporizador en ese paso.
-
-   Las recetas oficiales no se modifican: cualquier cambio (sustituir,
-   añadir o quitar un ingrediente, cantidades, tiempos o pasos)
-   se guarda como una creación propia en el laboratorio.
+   Las recetas oficiales no se modifican: los cambios se guardan como
+   creación propia en Mis creaciones.
    ========================================================== */
 window.SOLERA = window.SOLERA || {};
 
@@ -166,7 +161,6 @@ SOLERA.categories = {
   ];
 })();
 
-/* ---------- Sustituciones en los pasos ---------- */
 SOLERA.stepTerms = {
   huevo: ['huevos', 'huevo'], patata: ['patatas', 'patata'], ternera_picada: ['carne'], queso_curado: ['queso'],
   queso_lonchas: ['queso'], tomate_triturado: ['tomate'], tomate_frito: ['tomate'], jamon_serrano: ['jamón'],

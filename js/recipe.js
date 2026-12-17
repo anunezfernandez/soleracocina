@@ -3,17 +3,9 @@
    y restricciones alimentarias
 
    Las recetas oficiales no se modifican. La ficha trabaja sobre una copia
-   y registra las operaciones del usuario:
-     subs          sustituciones { idOriginal: idSustituto }
-     removed       ingredientes quitados (esenciales u opcionales)
-     added         ingredientes añadidos
-     qtyEdit       cantidades editadas a mano
-     stepEdit      pasos editados a mano, por clave estable ('o3' = paso 3 original)
-     removedSteps  pasos originales quitados (se pueden recuperar)
-     extraSteps    pasos añadidos ({ k: 'x1', txt, min })
-     diff          dificultad ajustada a mano (1 a 3)
-   La versión resultante se calcula siempre desde el original (derive).
-
+   y registra las operaciones del usuario (subs, removed, added, qtyEdit,
+   stepEdit, removedSteps, extraSteps, diff). La versión resultante se
+   calcula siempre desde el original (derive).
    Qué NO es una modificación: cambiar raciones y marcar o desmarcar un
    opcional. Un opcional que choca con tus restricciones se desmarca solo.
    ========================================================== */
@@ -27,7 +19,6 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const NO_SCALE = /marin|repos|enfr|precal|empap/i;
 
-  /* ---------- Texto de los pasos ---------- */
   const termsOf = id => [...new Set([...(S.stepTerms[id] || []), shortOf(id)])].sort((a, b) => b.length - a.length);
   const nameIn = id => S.stepNames[id] || ['', shortOf(id)];
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -60,7 +51,6 @@
     return { qty: 0, unit: '' };
   }
 
-  /* ---------- Estado de la ficha abierta ---------- */
   let ctx = null, timers = [];
   const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
   const newOps = () => ({ subs: {}, removed: [], added: [], qtyEdit: {}, stepEdit: {}, removedSteps: [], extraSteps: [], diff: null });
@@ -119,7 +109,6 @@
       || (ops.diff != null && ops.diff !== ctx.orig.diff) || (ctx.creation && ctx.name !== ctx.orig.name);
   };
   const scale = () => ctx.serves / ctx.orig.serves;
-  /* Opcionales: estado visible. Los que chocan con tus restricciones arrancan desmarcados. */
   const isOn = id => ctx.on[id] !== false;
 
   function buildVariant() {
@@ -162,7 +151,6 @@
     renderActions();
   }
 
-  /* ---------- Plantillas ---------- */
   const dlg = () => $('#recipeDialog');
 
   function headHTML() {
@@ -224,19 +212,20 @@
     return out.join('');
   }
 
-  /* Alérgenos de la receta tal como está: esenciales + opcionales marcados */
+  /* Alérgenos de la receta tal como está, con iconos como en una carta */
   function algHTML(d) {
     const a = Rel.recipeAllergens({ ings: d.ings.map(i => ({ ...i, on: isOn(i.id) })) });
-    const mine = new Set([...Store.get().diet.allergies, ...Store.get().diet.intolerances]);
-    const al = k => `<span class="chip tag dz-alg${mine.has(k) ? ' dz-mine' : ''}">${mine.has(k) ? '⛔ ' : ''}${esc(S.allergens[k])}</span>`;
-    const rows = [];
-    rows.push(`<div class="dz-algrow"><span class="label">Contiene</span><div class="chips">${a.contains.length ? a.contains.map(al).join('') : '<span class="muted">Ningún alérgeno de declaración obligatoria</span>'}</div></div>`);
-    if (a.may.length) rows.push(`<div class="dz-algrow"><span class="label">Puede contener</span><div class="chips">${a.may.map(al).join('')}</div></div>`);
+    const diet = Store.get().diet, mine = k => diet.allergies.includes(k) || diet.intolerances.includes(k);
+    const tile = (k, may) => `<li class="alg-item${mine(k) ? ' mine' : ''}${may ? ' may' : ''}" title="${esc(S.allergens[k])}${may ? ' (puede contener)' : ''}${mine(k) ? ' · en tus restricciones' : ''}">${D.icon(k)}<span>${esc(S.allergens[k])}</span></li>`;
+    const out = [];
+    out.push(a.contains.length ? `<ul class="alg-row" aria-label="Contiene">${a.contains.map(k => tile(k, false)).join('')}</ul>`
+      : '<p class="muted" style="margin:.3rem 0">Sin alérgenos de declaración obligatoria.</p>');
+    if (a.may.length) out.push(`<p class="dz-subl">Puede contener (trazas)</p><ul class="alg-row" aria-label="Puede contener">${a.may.map(k => tile(k, true)).join('')}</ul>`);
     const lbl = [...a.compound, ...a.unknown].map(N);
-    if (lbl.length) rows.push(`<p class="dz-note">Productos elaborados, revisa su etiqueta: ${esc(lbl.join(', '))}.</p>`);
-    const ifA = Object.entries(a.ifAdded);
-    if (ifA.length) rows.push(`<p class="dz-note">Si añades los opcionales desmarcados: ${ifA.map(([id, ks]) => `${esc(N(id))} → ${ks.length ? esc(ks.map(k => low(S.allergens[k])).join(', ')) : 'sin alérgenos'}`).join(' · ')}.</p>`);
-    return `<h3 style="margin-top:1.6rem">Alérgenos</h3>${rows.join('')}`;
+    if (lbl.length) out.push(`<p class="dz-note">Productos elaborados, revisa su etiqueta: ${esc(lbl.join(', '))}.</p>`);
+    const ifA = Object.entries(a.ifAdded).filter(([, ks]) => ks.length);
+    if (ifA.length) out.push(`<p class="dz-note">Si añades los opcionales desmarcados: ${ifA.map(([id, ks]) => `${esc(N(id))} → ${esc(ks.map(k => low(S.allergens[k])).join(', '))}`).join(' · ')}.</p>`);
+    return `<h3 style="margin-top:1.6rem">Alérgenos</h3>${out.join('')}`;
   }
 
   function ingsHTML(d) {
@@ -343,7 +332,6 @@
     return ctx.orig.tools.map(t => `<span class="chip tag ${st.tools[t] ? '' : 'missing'}">${st.tools[t] ? '✓' : '✕'} ${esc(S.tool[t])}</span>`).join('');
   }
 
-  /* ---------- Repintado por partes (los temporizadores sobreviven) ---------- */
   function renderHead() { const h = $('[data-rv=head]', dlg()); if (h) h.innerHTML = headHTML(); }
   function renderIngs() {
     const d = derive(), box = dlg();
@@ -383,13 +371,12 @@
           <ul class="ing-list rv-list" data-rv="ings"></ul>
           <div data-rv="add"></div>
           <p class="muted rv-legend">⇄ = admite sustitución · Los opcionales no cuentan para «Puedes hacerla ya»; si los desmarcas, no se añaden a la lista. En «✎ Editar» puedes quitar cualquier ingrediente o paso.</p>
-          <div data-rv="alg" class="dz-alg-block"></div>
           <h3 style="margin-top:1.6rem">Utensilios</h3>
           <div class="chips" data-rv="tools"></div>
           ${ctx.orig.tech.length ? `<h3 style="margin-top:1.6rem">Técnicas</h3><div class="chips">${ctx.orig.tech.map(t => `<a class="chip" href="#/tecnicas/${t}" data-r="leave">${S.tech[t].icon} ${esc(S.tech[t].name)}</a>`).join('')}</div>` : ''}
           <div class="row" style="margin-top:1.8rem" data-rv="actions"></div>
         </div>
-        <div><h3>Paso a paso</h3><div data-rv="steps"></div></div>
+        <div><h3>Paso a paso</h3><div data-rv="steps"></div><div data-rv="alg" class="alg-block"></div></div>
       </div></div>`;
     renderHead(); renderIngs(); renderSteps(); renderActions();
     ctx.wasDirty = isDirty();
@@ -398,7 +385,6 @@
   const confirmLeave = () => !isDirty() || confirm('Tienes cambios sin guardar en tu versión. ¿Salir y descartarlos?');
   function close() { if (confirmLeave()) { ctx.forceClose = true; dlg().close(); } }
   function focusStep(n) { const all = $$('[data-r=steptxt]', dlg()); const t = all[Math.min(n, all.length - 1)]; t && t.focus(); }
-  /* Quitar desde el aviso: entra en edición si hace falta */
   function removeIng(id, added) {
     if (added) { ctx.ops.added = ctx.ops.added.filter(x => x.id !== id); delete ctx.ops.qtyEdit[id]; }
     else {
@@ -408,8 +394,11 @@
     }
     changed();
   }
+  const warnAdd = (id, verb) => {
+    const z = D.ing(id);
+    return !(z.level === 'allergy' || z.level === 'intol') || confirm(`${N(id)} — ${D.reason(z)}. ¿${verb} igualmente?`);
+  };
 
-  /* ---------- Eventos ---------- */
   function onClick(e) {
     const box = dlg();
     if (e.target === box) { close(); return; }
@@ -435,8 +424,7 @@
         return;
       }
       if (a === 'sub') {
-        const z = D.ing(b.dataset.to);
-        if ((z.level === 'allergy' || z.level === 'intol') && !confirm(`${N(b.dataset.to)} — ${D.reason(z)}. ¿Usarlo igualmente?`)) return;
+        if (!warnAdd(b.dataset.to, 'Usarlo')) return;
         ctx.ops.subs[id] = b.dataset.to; delete ctx.ops.qtyEdit[b.dataset.to]; ctx.openSub = ''; changed(); return;
       }
       if (a === 'revert') { const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; delete ctx.ops.qtyEdit[to]; ctx.openSub = ''; changed(); return; }
@@ -445,8 +433,7 @@
       if (a === 'restore') { ctx.ops.removed = ctx.ops.removed.filter(x => x !== id); changed(); return; }
       if (a === 'unadd') { ctx.ops.added = ctx.ops.added.filter(x => x.id !== id); delete ctx.ops.qtyEdit[id]; changed(false); return; }
       if (a === 'add') {
-        const z = D.ing(id);
-        if ((z.level === 'allergy' || z.level === 'intol') && !confirm(`${N(id)} — ${D.reason(z)}. ¿Añadirlo igualmente?`)) return;
+        if (!warnAdd(id, 'Añadirlo')) return;
         const p = S.labPortions[id];
         ctx.ops.added.push({ id, qty: p ? p[0] * ctx.orig.serves : 0, unit: p ? p[1] : '', opt: false });
         ctx.addQ = ''; changed(false); const f = $('#rvAdd', box); f && f.focus(); return;
@@ -491,8 +478,7 @@
   function onChange(e) {
     const t = e.target, r = t.dataset.r;
     if (r === 'on') {
-      const z = D.ing(t.dataset.id);
-      if (t.checked && (z.level === 'allergy' || z.level === 'intol') && !confirm(`${N(t.dataset.id)} — ${D.reason(z)}. ¿Usarlo igualmente?`)) { t.checked = false; return; }
+      if (t.checked && !warnAdd(t.dataset.id, 'Usarlo')) { t.checked = false; return; }
       ctx.on[t.dataset.id] = t.checked;
       if (ctx.creation) Store.set(s => { const c = s.creations.find(x => x.id === ctx.creation.id); const i = c && c.ings.find(x => x.id === t.dataset.id); if (i) i.on = t.checked; }, true);
       renderIngs(); renderActions(); return;
@@ -523,7 +509,6 @@
     if (e.key === 'Enter' && e.target.id === 'rvAdd') { e.preventDefault(); const f = $('#rvAddRes [data-r=add]', dlg()); f && f.click(); }
   }
 
-  /* ---------- API ---------- */
   function open(src) {
     const box = dlg();
     const creation = typeof src === 'object' ? src : null;
@@ -538,7 +523,6 @@
     };
     if (!creation) ctx.orig.name = ctx.name;
     if (creation) creation.ings.forEach(i => { if (i.opt && i.on === false) ctx.on[i.id] = false; });
-    // Opcionales que chocan con tus restricciones: desmarcados al abrir
     ctx.orig.ings.forEach(i => { if (i.opt && D.ing(i.id).block) ctx.on[i.id] = false; });
     renderAll();
     if (!box._rvBound) {
@@ -550,7 +534,6 @@
       box.addEventListener('close', () => { clearTimers(); box._sync = null; document.body.classList.remove('locked'); });
       box._rvBound = true;
     }
-    box.onclick = null; box.onclose = null;
     box._sync = () => { if (ctx) { renderIngs(); renderActions(); } };
     box.setAttribute('aria-labelledby', 'dlgTitle');
     if (!box.open) box.showModal();
