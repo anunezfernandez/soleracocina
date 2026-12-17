@@ -6,13 +6,15 @@
    Todo son recomendaciones: cualquier ingrediente puede ir en cualquier
    hueco y en el número que se quiera.
 
-   Mis creaciones reúne dos tipos de platos:
-     · kind 'lab'    → creados en el taller (se editan en el taller)
-     · kind 'recipe' → versiones de recetas oficiales (se editan en la
-                       ficha de receta, js/recipe.js)
+   Restricciones: el taller nunca PROPONE ingredientes con alergia,
+   intolerancia o descarte (sugerencias, atajos, conceptos, «Sorpréndeme»).
+   Si los añades tú a mano, se marcan y, en alergias e intolerancias,
+   se pide confirmación.
+
+   Mis creaciones: kind 'lab' (taller) y kind 'recipe' (versiones de recetas).
    ========================================================== */
 (function () {
-  const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel;
+  const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel, D = S.Diet;
   const SLOTS = S.labSlots, SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
   const CONCEPT = Object.fromEntries(S.labConcepts.map(c => [c.id, c]));
   const MAIN_SLOTS = ['proteina', 'base', 'verdura'];
@@ -26,9 +28,11 @@
   const N = id => Store.ingName(id);
   const short = id => S.labShort[id] || N(id).toLowerCase();
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-  const listY = arr => arr.length < 2 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1];
+  const low = s => s ? s[0].toLowerCase() + s.slice(1) : s;
+  const listY = U.listY;
   const pick = (arr, seed = 0) => arr.length ? arr[Math.abs(seed) % arr.length] : null;
   const custom = id => Store.get().custom.find(c => c.id === id);
+  const blocked = id => D.ing(id).block;
 
   function slotOf(id) {
     const i = S.ing[id];
@@ -52,9 +56,17 @@
     }, true);
     L.offsets = {}; L.addSlot = ''; L.editSteps = false;
   }
+  /* Confirmación al añadir a mano algo con alergia o intolerancia */
+  function okToAdd(id) {
+    const z = D.ing(id);
+    if (z.level === 'allergy' || z.level === 'intol') return confirm(`${N(id)} — ${D.reason(z)}. ¿Añadirlo igualmente?`);
+    if (z.level === 'dislike') S.toast(`${N(id)} está en «No me gusta»`);
+    return true;
+  }
   function addItem(id, slot) {
     const d = draft(); if (!d || !Store.knownIng(id)) return;
     if (d.items.some(i => i.id === id)) { S.toast(`${N(id)} ya está en el plato`); return; }
+    if (!okToAdd(id)) return;
     update(x => { x.items.push({ id, slot: slot || slotOf(id) }); });
   }
   function removeItem(id) {
@@ -68,11 +80,12 @@
     inDish.forEach(x => { const a = Rel.affinity(id, x); s += a === 2 ? 3 : a === 1 ? 1 : a === -1 ? -2 : 0; });
     if (has(id)) s += .8;
     if (S.ing[id]?.star) s += .2;
+    if (D.ing(id).level === 'check') s -= .5;
     return s;
   }
   function suggestions(slotId, n = 4) {
     const d = draft(), inDish = items(d), slot = SLOT[slotId];
-    let pool = Object.values(S.ing).filter(i => i.id !== 'sal' && !inDish.includes(i.id) && i.roles.some(r => slot.roles.includes(r)));
+    let pool = Object.values(S.ing).filter(i => i.id !== 'sal' && !inDish.includes(i.id) && i.roles.some(r => slot.roles.includes(r)) && !blocked(i.id));
     if (L.only) pool = pool.filter(i => has(i.id));
     const scored = pool.map(i => ({ id: i.id, s: score(i.id, inDish) })).filter(x => x.s >= 0)
       .sort((a, b) => b.s - a.s || N(a.id).localeCompare(N(b.id), 'es'));
@@ -103,7 +116,7 @@
     if (c === 'clasico') return { text: CONCEPT.clasico.desc, actions: [] };
     if (c === 'asociacion') {
       const full = sl => (sl === 'proteina' || sl === 'base') && items(d, sl).length >= SLOT[sl].rec[1];
-      const cands = Object.values(S.ing).filter(i => !ids.includes(i.id) && i.id !== 'sal' && i.roles.some(r => SLOT[r]) && !i.roles.every(r => r === 'dulce' || r === 'basico') && !full(slotOf(i.id)))
+      const cands = Object.values(S.ing).filter(i => !ids.includes(i.id) && i.id !== 'sal' && !blocked(i.id) && i.roles.some(r => SLOT[r]) && !i.roles.every(r => r === 'dulce' || r === 'basico') && !full(slotOf(i.id)))
         .map(i => { const links = ids.filter(x => Rel.affinity(i.id, x) === 2); return { id: i.id, links, s: links.length * 3 + score(i.id, ids) }; })
         .filter(x => x.links.length >= (ids.length > 1 ? 2 : 1)).sort((a, b) => b.s - a.s).slice(0, 6);
       const x = pick(cands, seed);
@@ -124,15 +137,16 @@
     }
     if (c === 'dulcesalado') {
       const sweetFam = ['dulces', 'frutas'];
-      const pool = [...new Set([...ids.flatMap(x => (S.ing[x]?.contrast || []).filter(y => sweetFam.includes(S.ing[y]?.fam))), 'miel', 'naranja', 'canela', 'fresa'])].filter(x => !ids.includes(x) && S.ing[x]);
+      const pool = [...new Set([...ids.flatMap(x => (S.ing[x]?.contrast || []).filter(y => sweetFam.includes(S.ing[y]?.fam))), 'miel', 'naranja', 'canela', 'fresa'])].filter(x => !ids.includes(x) && S.ing[x] && !blocked(x));
       const x = pick(pool, seed);
-      if (!x) return { text: 'Ya tienes un contrapunto dulce en el plato.', actions: [] };
+      if (!x) return { text: 'No hay un contrapunto dulce compatible con tus restricciones.', actions: [] };
       return { text: `${N(x)} como contrapunto dulce: añádelo en poca cantidad al final y prueba antes de poner más. Debe sorprender sin tapar el plato.`, actions: [{ l: `＋ Añadir ${short(x)}`, act: 'add', id: x, slot: 'toque' }] };
     }
     if (c === 'adaptacion') {
-      const [where, kit] = pick(Object.entries(S.labKits), seed);
-      const add = kit.filter(x => !ids.includes(x) && S.ing[x]);
-      return { text: `Lleva el plato a ${where}: ${listY(kit.map(short))}.${add.length ? '' : ' Ya tienes todos sus aromas.'}`, actions: add.length ? [{ l: `Aplicar cocina de ${where}`, act: 'kit', ids: add }] : [] };
+      const [where, kit0] = pick(Object.entries(S.labKits), seed);
+      const kit = kit0.filter(x => S.ing[x] && !blocked(x)), skip = kit0.filter(x => S.ing[x] && blocked(x));
+      const add = kit.filter(x => !ids.includes(x));
+      return { text: `Lleva el plato a ${where}: ${listY(kit.map(short))}.${skip.length ? ` Sin ${listY(skip.map(short))}, por tus restricciones.` : ''}${add.length ? '' : ' Ya tienes todos sus aromas.'}`, actions: add.length ? [{ l: `Aplicar cocina de ${where}`, act: 'kit', ids: add }] : [] };
     }
     if (c === 'deconstruccion') {
       return { text: `Prepara cada componente por separado y sírvelos juntos pero sin mezclar: ${listY(ids.filter(x => x !== 'sal').map(short))}. Cada bocado debe poder reunirlos todos. Se refleja en el montaje de la ficha.`, actions: [] };
@@ -140,7 +154,7 @@
     if (c === 'minimalismo') {
       if (ids.length <= 4) return { text: `Tu plato ya es sencillo: tiene ${ids.length} ${ids.length === 1 ? 'ingrediente' : 'ingredientes'}.`, actions: [] };
       const fixed = [items(d, 'proteina')[0], items(d, 'base')[0]].filter(Boolean);
-      const ranked = ids.filter(x => !fixed.includes(x)).map(x => ({ id: x, s: ids.reduce((n, y) => n + Math.max(0, Rel.affinity(x, y)), 0) })).sort((a, b) => b.s - a.s);
+      const ranked = ids.filter(x => !fixed.includes(x)).map(x => ({ id: x, s: ids.reduce((n, y) => n + Math.max(0, Rel.affinity(x, y)), 0) - (blocked(x) ? 10 : 0) })).sort((a, b) => b.s - a.s);
       const keep = [...fixed, ...ranked.slice(0, Math.max(0, 4 - fixed.length)).map(x => x.id)];
       const drop = ids.filter(x => !keep.includes(x));
       return { text: `Quédate con ${listY(keep.map(short))}. Retira ${listY(drop.map(short))} y deja que lo esencial tenga protagonismo.`, actions: [{ l: `Retirar ${drop.length}`, act: 'drop', ids: drop }] };
@@ -257,7 +271,19 @@
 
   /* ---------- Plantillas ---------- */
   const stageNames = ['Producto', 'Asociar', 'Técnica', 'Ficha'];
-  const chipName = id => `${esc(N(id))}${has(id) ? '<i class="home" aria-hidden="true"></i><span class="sr-only"> (lo tienes)</span>' : ''}`;
+  const chipName = id => { const m = D.mark(id); return `${m.icon}${esc(N(id))}${has(id) ? '<i class="home" aria-hidden="true"></i><span class="sr-only"> (lo tienes)</span>' : ''}${m.sr}`; };
+  const chipCls = id => D.mark(id).cls;
+
+  /* Aviso del plato en curso si choca con tus restricciones */
+  function dishDietNote(d) {
+    const dz = D.recipe(d);
+    const out = [];
+    const bad = dz.ess.filter(z => z.level === 'allergy' || z.level === 'intol');
+    if (bad.length) out.push(`<p class="t-note dz-box ${dz.status === 'allergy' ? 'dz-al' : 'dz-in'}" role="alert">${dz.status === 'allergy' ? '⛔' : '⚠'} No apto para ti: ${bad.map(z => `${esc(N(z.id))} (${esc(low(D.reason(z)))})`).join(' · ')}.</p>`);
+    if (dz.disliked.length) out.push(`<p class="t-note dz-box dz-no">🚫 Lleva algo que no te gusta: ${esc(listY(dz.disliked.map(id => low(N(id)))))}.</p>`);
+    if (dz.check.length) out.push(`<p class="t-note dz-chk">🔎 Revisa la etiqueta de: ${esc(listY(dz.check.map(z => N(z.id))))}.</p>`);
+    return out.join('');
+  }
 
   function tabsHTML(d) {
     return `<ol class="t-steps" aria-label="Etapas del taller">${stageNames.map((n, i) => {
@@ -270,7 +296,7 @@
     const q = U.norm(L.q);
     return `<div class="t-card">
       <h3 class="t-title" tabindex="-1">¿Con qué empiezas?</h3>
-      <p class="muted">Elige el producto de partida. Sobre él se construye el resto del plato.</p>
+      <p class="muted">Elige el producto de partida. Sobre él se construye el resto del plato.${D.active() ? ' Las propuestas respetan tus restricciones.' : ''}</p>
       <div class="search t-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <label class="sr-only" for="tq">Buscar ingrediente de partida</label><input id="tq" class="input" type="search" placeholder="Busca un ingrediente…" value="${esc(L.q)}" autocomplete="off"></div>
       <p class="label" id="tqLbl" style="margin:.9rem 0 .5rem">${q ? 'Resultados' : 'Desde tu cocina'}</p>
@@ -285,11 +311,11 @@
     let list;
     if (q) list = searchIngs(q);
     else {
-      list = Object.values(S.ing).filter(i => has(i.id) && i.roles.some(r => MAIN_SLOTS.includes(r))).map(i => i.id).slice(0, 8);
-      if (list.length < 4) list = [...list, ...['pollo', 'garbanzos', 'salmon', 'berenjena', 'tofu', 'champinones'].filter(x => S.ing[x] && !list.includes(x))].slice(0, 8);
+      list = Object.values(S.ing).filter(i => has(i.id) && !blocked(i.id) && i.roles.some(r => MAIN_SLOTS.includes(r))).map(i => i.id).slice(0, 8);
+      if (list.length < 4) list = [...list, ...['pollo', 'garbanzos', 'salmon', 'berenjena', 'tofu', 'champinones'].filter(x => S.ing[x] && !blocked(x) && !list.includes(x))].slice(0, 8);
     }
     if (!list.length) return '<span class="muted">Ningún ingrediente coincide.</span>';
-    return list.map(id => `<button type="button" class="chip${inDish.includes(id) ? '" aria-pressed="true' : ''}" data-l="start" data-id="${esc(id)}" data-fk="start-${esc(id)}">${chipName(id)}</button>`).join('');
+    return list.map(id => `<button type="button" class="chip ${chipCls(id)}${inDish.includes(id) ? '" aria-pressed="true' : ''}" data-l="start" data-id="${esc(id)}" data-fk="start-${esc(id)}" title="${esc(D.mark(id).title)}">${chipName(id)}</button>`).join('');
   }
 
   function slotHTML(d, slot) {
@@ -300,9 +326,9 @@
     const sugs = suggestions(slot.id);
     return `<section class="t-slot" aria-labelledby="sl-${slot.id}">
       <header><span class="t-ico" aria-hidden="true">${slot.icon}</span><h4 id="sl-${slot.id}">${slot.name}</h4>${status}</header>
-      ${ids.length ? `<div class="chips t-picked">${ids.map(id => `<button type="button" class="chip" aria-pressed="true" data-l="remove" data-id="${esc(id)}" data-fk="rm-${esc(id)}" aria-label="Quitar ${esc(N(id))}">${esc(N(id))} <span class="x" aria-hidden="true">✕</span></button>`).join('')}</div>` : ''}
+      ${ids.length ? `<div class="chips t-picked">${ids.map(id => `<button type="button" class="chip ${chipCls(id)}" aria-pressed="true" data-l="remove" data-id="${esc(id)}" data-fk="rm-${esc(id)}" aria-label="Quitar ${esc(N(id))}" title="${esc(D.mark(id).title)}">${D.mark(id).icon}${esc(N(id))} <span class="x" aria-hidden="true">✕</span></button>`).join('')}</div>` : ''}
       <div class="chips t-sugs">
-        ${sugs.map(id => `<button type="button" class="chip sug" data-l="add" data-id="${id}" data-slot="${slot.id}" data-fk="add-${slot.id}-${id}" aria-label="Añadir ${esc(N(id))}">＋ ${chipName(id)}</button>`).join('')}
+        ${sugs.map(id => `<button type="button" class="chip sug ${chipCls(id)}" data-l="add" data-id="${id}" data-slot="${slot.id}" data-fk="add-${slot.id}-${id}" aria-label="Añadir ${esc(N(id))}">＋ ${chipName(id)}</button>`).join('')}
         ${sugs.length ? `<button type="button" class="chip t-more" data-l="more" data-slot="${slot.id}" data-fk="more-${slot.id}">↻ Otras</button>` : `<span class="muted t-none">${L.only ? 'Nada de tu cocina encaja aquí.' : 'Sin propuestas por ahora.'}</span>`}
         <button type="button" class="chip t-more" data-l="free" data-slot="${slot.id}" data-fk="free-${slot.id}" aria-expanded="${L.addSlot === slot.id}">＋ Otro…</button>
       </div>
@@ -315,7 +341,7 @@
     const q = U.norm(L.addQ), d = draft(), inDish = items(d);
     if (!q) return '<span class="muted">Escribe para buscar entre todos los ingredientes.</span>';
     const list = searchIngs(q, inDish);
-    return list.length ? list.map(id => `<button type="button" class="chip" data-l="add" data-id="${esc(id)}" data-slot="${L.addSlot}" data-fk="fadd-${esc(id)}">＋ ${chipName(id)}</button>`).join('') : '<span class="muted">Ningún ingrediente coincide.</span>';
+    return list.length ? list.map(id => `<button type="button" class="chip ${chipCls(id)}" data-l="add" data-id="${esc(id)}" data-slot="${L.addSlot}" data-fk="fadd-${esc(id)}" title="${esc(D.mark(id).title)}">＋ ${chipName(id)}</button>`).join('') : '<span class="muted">Ningún ingrediente coincide.</span>';
   }
 
   function stage2(d) {
@@ -323,7 +349,8 @@
     return `<div class="t-card">
       <div class="t-headrow"><h3 class="t-title" tabindex="-1">Asocia ingredientes</h3>
         <label class="toggle t-only"><input type="checkbox" data-l="only" ${L.only ? 'checked' : ''}> Solo lo que tengo</label></div>
-      <p class="muted">Las propuestas combinan con lo que ya hay en el plato. Son orientativas: añade lo que quieras, donde quieras.</p>
+      <p class="muted">Las propuestas combinan con lo que ya hay en el plato${D.active() ? ' y evitan tus alergias, intolerancias y descartes' : ''}. Son orientativas: añade lo que quieras, donde quieras.</p>
+      ${dishDietNote(d)}
       ${cs.length ? `<p class="t-note">⚡ Contraste: ${cs.map(([a, b]) => `${esc(short(a))} y ${esc(short(b))}`).join(' · ')}. Puede ser justo lo que buscas o chocar: pruébalo.</p>` : ''}
       ${SLOTS.map(s => slotHTML(d, s)).join('')}
       <div class="row end"><button type="button" class="btn" data-l="go" data-stage="3">Técnica y concepto <span class="arrow" aria-hidden="true">→</span></button></div>
@@ -357,14 +384,17 @@
   function stage4(d) {
     const rows = ingredientRows(d), miss = missingRows(d), steps = d.steps || generateSteps(d), c = CONCEPT[d.concept];
     const saved = d.id && Store.get().creations.some(x => x.id === d.id);
+    const alg = Rel.recipeAllergens({ ings: d.items.map(i => ({ id: i.id })) });
     return `<div class="t-card">
       <h3 class="t-title" tabindex="-1">Ficha del plato</h3>
+      ${dishDietNote(d)}
       <div class="field"><label for="dname">Nombre</label>
         <div class="t-namerow"><input id="dname" class="input" maxlength="80" value="${esc(dishName(d))}">${d.nameAuto ? '' : '<button type="button" class="btn small soft" data-l="autoname">Nombre automático</button>'}</div></div>
       <div class="t-headrow" style="margin-top:1.2rem"><span class="label">Ingredientes</span>
         <div class="stepper" role="group" aria-label="Raciones"><button type="button" data-l="serves" data-d="-1" aria-label="Menos raciones">−</button><output aria-live="polite">${d.serves} rac.</output><button type="button" data-l="serves" data-d="1" aria-label="Más raciones">+</button></div></div>
-      <ul class="ing-list">${rows.map(r => { const no = r.id !== 'sal' && !has(r.id); return `<li class="${no ? 'no' : ''}"><span>${esc(N(r.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}</span><span>${U.fmtQty(r.qty, r.unit)}</span></li>`; }).join('')}</ul>
+      <ul class="ing-list">${rows.map(r => { const no = r.id !== 'sal' && !has(r.id), m = D.mark(r.id); return `<li class="${no ? 'no' : ''} ${m.cls}"><span title="${esc(m.title)}">${m.icon}${esc(N(r.id))}${no ? '<span class="sr-only"> (no lo tienes)</span>' : ''}${m.sr}</span><span>${U.fmtQty(r.qty, r.unit)}</span></li>`; }).join('')}</ul>
       <p class="t-hint">Cantidades orientativas por ración. Ajústalas a tu gusto.</p>
+      <p class="t-hint"><b>Alérgenos:</b> ${alg.contains.length ? esc(alg.contains.map(k => S.allergens[k]).join(', ')) : 'ninguno de declaración obligatoria'}${alg.may.length ? ` · puede contener ${esc(alg.may.map(k => low(S.allergens[k])).join(', '))}` : ''}.</p>
       ${d.concept !== 'clasico' ? `<p class="t-note">${c.icon} Concepto: <b>${esc(c.name)}</b>. ${esc(proposal(d).text)}</p>` : ''}
       <div class="t-headrow" style="margin-top:1.2rem"><span class="label">Elaboración</span>
         <div class="row">${d.steps ? '<button type="button" class="btn small soft" data-l="resetsteps">Pasos automáticos</button>' : ''}<button type="button" class="btn small soft" data-l="editsteps" aria-pressed="${L.editSteps}">${L.editSteps ? 'Listo' : '✎ Editar pasos'}</button></div></div>
@@ -410,7 +440,6 @@
 
   /* ---------- Mis creaciones ---------- */
   const isVariant = c => c.kind === 'recipe';
-  /* Lo que falta en casa para una creación, con cantidades */
   function creationToBuy(c) {
     if (isVariant(c)) return Store.toBuy(c).map(i => ({ id: i.id, qty: i.qty, unit: i.unit }));
     return missingRows(c).map(r => ({ id: r.id, qty: r.qty, unit: r.unit }));
@@ -421,16 +450,17 @@
     const fa = document.activeElement, fkey = fa && creationsBox.contains(fa) && fa.dataset.c ? `[data-c="${fa.dataset.c}"][data-id="${fa.dataset.id}"]` : '';
     $('#ccount', root).textContent = list.length ? `${list.length} ${list.length === 1 ? 'plato' : 'platos'}` : '';
     creationsBox.innerHTML = list.length ? list.map(c => {
-      const miss = creationToBuy(c).length, v = isVariant(c);
+      const miss = creationToBuy(c).length, v = isVariant(c), dz = D.recipe(c);
       const ids = v ? c.ings.map(i => i.id) : c.items.map(i => i.id);
       const base = v && S.recipe[c.base];
       const meta = [c.rating ? '☀'.repeat(c.rating) : '', new Date(c.updated).toLocaleDateString('es-ES'),
         !v && c.concept !== 'clasico' ? esc(CONCEPT[c.concept].name) : '', `${c.serves} rac.`].filter(Boolean).join(' · ');
-      return `<article class="shelf t-creation">
+      return `<article class="shelf t-creation${dz.apt ? '' : ' dz-noapt'}">
         ${v ? `<span class="rv-origin">${base ? `Basada en <button type="button" class="rv-link" data-c="base" data-id="${c.id}">${esc(base.name)}</button>` : 'Versión de receta'}</span>` : '<span class="rv-origin">Creada en el taller</span>'}
         <h3>${esc(c.name)}</h3>
         <p class="muted" style="margin:0 0 .6rem;font-size:.85rem">${meta}</p>
-        <div class="chips">${ids.slice(0, 7).map(id => `<span class="chip tag ${has(id) || id === 'sal' ? '' : 'missing'}">${esc(N(id))}</span>`).join('')}${ids.length > 7 ? `<span class="chip tag">+${ids.length - 7}</span>` : ''}</div>
+        ${dz.apt ? '' : `<p style="margin:0 0 .6rem">${D.pill(dz)}</p>`}
+        <div class="chips">${ids.slice(0, 7).map(id => { const m = D.mark(id); return `<span class="chip tag ${has(id) || id === 'sal' ? '' : 'missing'} ${m.cls}" title="${esc(m.title)}">${m.icon}${esc(N(id))}${m.sr}</span>`; }).join('')}${ids.length > 7 ? `<span class="chip tag">+${ids.length - 7}</span>` : ''}${D.tags(dz, 2)}</div>
         <div class="row t-cactions">
           <button type="button" class="btn small" data-c="list" data-id="${c.id}" ${miss ? '' : 'disabled'} aria-label="${miss ? `Añadir a la lista lo que falta para ${esc(c.name)} (${miss})` : `Tienes todo para ${esc(c.name)}`}">${miss ? `🧺 Añadir <span class="t-badge">${miss}</span>` : '✓ Tienes todo'}</button>
           <button type="button" class="btn small soft" data-c="open" data-id="${c.id}" aria-label="Editar ${esc(c.name)}">Editar</button>
@@ -445,14 +475,16 @@
   /* ---------- Acciones ---------- */
   function startWith(id) {
     if (!Store.knownIng(id)) return;
-    if (!draft()) { newDraft(id); go(2); return; }
+    if (!draft()) { if (!okToAdd(id)) return; newDraft(id); go(2); return; }
     addItem(id); go(2);
   }
   function surprise() {
     const d = draft();
     if (d && !d.id && d.items.length && !confirm('¿Empezar un plato nuevo? El plato en curso no está guardado.')) return;
     const pantry = Math.random() < .5, role = Math.random() < .6 ? 'proteina' : 'verdura';
-    let pool = Object.values(S.ing).filter(i => i.roles.includes(role) && i.group !== 'fiambre' && i.group !== 'conserva_pescado');
+    let pool = Object.values(S.ing).filter(i => i.roles.includes(role) && i.group !== 'fiambre' && i.group !== 'conserva_pescado' && !blocked(i.id));
+    if (!pool.length) pool = Object.values(S.ing).filter(i => i.roles.some(r => MAIN_SLOTS.includes(r)) && !blocked(i.id));
+    if (!pool.length) { S.toast('No queda ningún ingrediente compatible con tus restricciones'); return; }
     if (pantry && pool.some(i => has(i.id))) pool = pool.filter(i => has(i.id));
     const x = pool[Math.floor(Math.random() * pool.length)];
     newDraft(x.id); S.toast(`Empezamos con ${short(x.id)}`); go(2);
@@ -480,6 +512,8 @@
   }
   function toList(d, name) {
     if (!d) return;
+    const dz = D.recipe(d);
+    if (!dz.apt && !confirm(`Este plato no es apto para ti (${listY([...dz.allergyNames, ...dz.intolNames])}). ¿Añadir sus ingredientes a la lista igualmente?`)) return;
     const miss = creationToBuy(d);
     if (!miss.length) { S.toast('Tienes todo lo necesario'); return; }
     const n = Store.addToList(miss, name || dishName(d));
@@ -499,10 +533,11 @@
     else if (a === 'free') { L.addSlot = L.addSlot === b.dataset.slot ? '' : b.dataset.slot; L.addQ = ''; render(); const f = $('#fq', taller); f && f.focus({ preventScroll: true }); }
     else if (a === 'profile') {
       const p = S.labProfiles.find(x => x.id === id), d = draft();
-      const add = p.ings.filter(x => !items(d).includes(x) && S.ing[x]);
-      if (!add.length) { S.toast(`${p.name}: ya tienes todos sus ingredientes`); return; }
+      const cand = p.ings.filter(x => !items(d).includes(x) && S.ing[x]);
+      const add = cand.filter(x => !blocked(x)), skip = cand.filter(blocked);
+      if (!add.length) { S.toast(skip.length ? `${p.name}: lo que falta choca con tus restricciones` : `${p.name}: ya tienes todos sus ingredientes`); return; }
       update(x => add.forEach(i => x.items.push({ id: i, slot: slotOf(i) })));
-      S.toast(`${p.name}: ${add.length} ${add.length === 1 ? 'ingrediente añadido' : 'ingredientes añadidos'}`);
+      S.toast(`${p.name}: ${add.length} ${add.length === 1 ? 'ingrediente añadido' : 'ingredientes añadidos'}${skip.length ? ` · sin ${listY(skip.map(short))} por tus restricciones` : ''}`);
     }
     else if (a === 'concept') update(x => { x.concept = id; x.cdata = { seed: 0 }; });
     else if (a === 'reroll') update(x => { x.cdata.seed = (x.cdata.seed || 0) + 1; });
@@ -557,7 +592,7 @@
       Store.set(s => { s.creations = s.creations.filter(x => x.id !== c.id); }, true);
       S.toast('Plato borrado'); renderCreations(); render();
     } else if (isVariant(c)) {
-      S.RecipeSheet.open(c);   // las versiones de receta se editan en su ficha
+      S.RecipeSheet.open(c);
     } else {
       const d = draft();
       if (d && d.id !== c.id && !(d.id && Store.get().creations.some(x => x.id === d.id)) && d.items.length && !confirm('¿Editar este plato? El plato en curso no está guardado.')) return;

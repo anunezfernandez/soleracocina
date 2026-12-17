@@ -1,8 +1,8 @@
 /* ==========================================================
    Solera · Arranque y enrutado (hash) — funciona abriendo index.html
    directamente, sin servidor.
-   Rutas: #/seccion. Los enlaces #ancla (sin barra) son saltos dentro
-   de la página y no cambian de vista.
+   Rutas: #/seccion[/detalle]. Los enlaces #ancla (sin barra) son saltos
+   dentro de la página y no cambian de vista.
    ========================================================== */
 (function () {
   const S = window.SOLERA, { $, $$ } = S.U, Store = S.Store;
@@ -44,7 +44,7 @@
       $$('.nav a').forEach(a => { if (a.dataset.route === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
       movePill();
       S.Fx.scan(main);
-      if (scrollTop) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+      if (scrollTop && !view.keepScroll) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
       S.Fx.refresh();
     };
     const changed = current !== name; current = name;
@@ -52,7 +52,6 @@
     else swap();
   };
 
-  /* Saltos dentro de la página (#main, #hoy…): desplazan sin pasar por el enrutador */
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || isRoute(a.getAttribute('href'))) return;
@@ -64,7 +63,6 @@
     target.focus({ preventScroll: true });
   });
 
-  /* Clics globales: abrir receta y favoritas */
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-open]');
     if (open) { e.preventDefault(); S.Views.openRecipe(open.dataset.open); return; }
@@ -78,7 +76,6 @@
     }
   });
 
-  /* Cuando cambian los datos, se refresca la vista sin recargar */
   Store.on(() => {
     updateBadge();
     const dlg = $('#recipeDialog');

@@ -2,7 +2,6 @@
    Solera · Movimiento: intro, apariciones al hacer scroll y keyframes
    ========================================================== */
 
-/* --- Intro: amanecer sobre el olivar --- */
 .intro { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; overflow: hidden;
   background: linear-gradient(180deg, #1B2550 0%, #6B3A5E 38%, #E0703A 70%, #F3C66E 100%);
   clip-path: circle(150% at 50% 60%); transition: clip-path 1.1s cubic-bezier(.7, 0, .2, 1); cursor: pointer; }
@@ -18,18 +17,15 @@
 .intro .i-title p { margin: 0; letter-spacing: .4em; text-transform: uppercase; font-size: .85rem; opacity: 0; animation: fadeIn .8s 1.3s forwards; }
 .intro .i-skip { position: absolute; right: 1.2rem; bottom: 1.2rem; z-index: 4; color: #FFF9EE; background: rgba(0, 0, 0, .2); border: 1px solid rgba(255, 255, 255, .4); border-radius: 999px; padding: .5rem 1rem; cursor: pointer; }
 
-/* --- Entrada del hero --- */
 .hero h1 .line > span { transform: translateY(110%); animation: lineUp 1s var(--ease-out) forwards; animation-delay: calc(var(--d, 0) * .12s + var(--start, .1s)); }
 .hero .fade-up { opacity: 0; animation: fadeUp 1s var(--ease-out) forwards; animation-delay: calc(var(--d, 0) * .12s + var(--start, .1s)); }
 body.intro-on .hero { --start: 2.4s; }
 
-/* --- Apariciones al hacer scroll --- */
 [data-reveal] { opacity: 0; transition: opacity .9s var(--ease-out), transform .9s var(--ease-out), filter .9s; transition-delay: calc(var(--stagger, 0) * 70ms); }
 [data-reveal="up"] { transform: translateY(48px); }
 [data-reveal="left"] { transform: translateX(-60px); }
 [data-reveal="scale"] { transform: scale(.85); filter: blur(6px); }
-/* «clip»: el estado oculto NO usa clip-path (Chrome y Edge no lo detectaban como visible).
-   El recorte se aplica solo como animación una vez revelado. */
+/* «clip»: el estado oculto NO usa clip-path (Chrome y Edge no lo detectaban como visible). */
 [data-reveal="clip"] { transform: translateY(30px); }
 [data-reveal].in { opacity: 1; transform: none; filter: none; }
 [data-reveal="clip"].in { animation: clipIn 1.1s var(--ease-out) backwards; animation-delay: calc(var(--stagger, 0) * 70ms); }
@@ -44,7 +40,6 @@ body.intro-on .hero { --start: 2.4s; }
 ::view-transition-new(root) { animation: vtIn .55s var(--ease-out) both; }
 .view-enter { animation: vtIn .6s var(--ease-out); }
 
-/* --- Keyframes --- */
 @keyframes morph {
   0%, 100% { border-radius: 62% 38% 46% 54% / 55% 45% 55% 45%; }
   25% { border-radius: 40% 60% 63% 37% / 45% 58% 42% 55%; }
@@ -69,7 +64,6 @@ body.intro-on .hero { --start: 2.4s; }
 @keyframes vtOut { to { opacity: 0; transform: translateY(-16px); } }
 @keyframes vtIn { from { opacity: 0; transform: translateY(24px); } }
 
-/* --- Accesibilidad: movimiento reducido --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
   [data-reveal] { opacity: 1; transform: none; filter: none; }

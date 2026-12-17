@@ -25,7 +25,7 @@
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .ripple { position: absolute; border-radius: 50%; transform: scale(0); background: rgba(255, 255, 255, .45); animation: ripple .7s var(--ease-out); pointer-events: none; }
 
-.icon-btn { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-decoration: none; transition: transform .4s var(--ease-spring), background .3s; }
+.icon-btn { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-decoration: none; transition: transform .4s var(--ease-spring), background .3s; }
 .icon-btn:hover { transform: rotate(-12deg) scale(1.08); background: var(--bg-2); }
 .icon-btn svg { width: 20px; height: 20px; }
 
@@ -65,6 +65,7 @@
 .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .45s var(--ease-spring); }
 .toggle input:checked { background: var(--ok); }
 .toggle input:checked::after { transform: translateX(20px); }
+.toggle input:disabled { opacity: .45; cursor: not-allowed; }
 
 /* --- Panel de filtros --- */
 .panel { background: var(--surface); border-radius: var(--r-lg); padding: 1.5rem; box-shadow: var(--shadow); display: grid; gap: 1.4rem; position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); overflow: auto; }
@@ -192,11 +193,7 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .lab .input { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .25); color: #fff; }
 .lab .input option { color: #000; }
 .lab label { color: #D8E4F5; }
-.idea { margin-top: 1.6rem; padding: 1.6rem; border-radius: 28px 70px 28px 70px; background: #F4EADB; color: var(--tinta); min-height: 140px; }
-.idea h3 { color: var(--almagra); }
-.idea .muted { color: var(--tinta-2); }
-.idea.new { animation: ideaIn .8s var(--ease-spring); }
-@media (max-width: 600px) { .explorer { padding: 1.4rem; } .idea { padding: 1.3rem; border-radius: 22px 44px 22px 44px; } }
+@media (max-width: 600px) { .explorer { padding: 1.4rem; } }
 
 /* --- Mi cocina y compra --- */
 .shelf { background: var(--surface); border-radius: var(--r-lg); padding: 1.6rem; box-shadow: var(--shadow); min-width: 0; }
@@ -221,7 +218,7 @@ dialog.sheet::backdrop { background: rgba(30, 15, 5, .5); backdrop-filter: blur(
 .row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
 .row.end { justify-content: flex-end; }
 
-/* --- Barra de filtros de ingredientes (Laboratorio y Mi cocina) --- */
+/* --- Barra de filtros de ingredientes --- */
 .filterbar { position: relative; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: .9rem; align-items: center; margin-bottom: 1.2rem; }
 .filterbar .search .input { min-height: 56px; font-size: 1.05rem; }
 .filterbar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; margin-bottom: 1.8rem; }

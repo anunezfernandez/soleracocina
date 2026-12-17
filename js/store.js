@@ -2,11 +2,11 @@
    Solera · Utilidades, relaciones entre ingredientes y persistencia local
    Los datos se guardan en localStorage del navegador: sobreviven a cerrar
    el navegador y apagar el equipo. Copia de seguridad exportable en JSON
-   (un único archivo con todo: despensa, lista, favoritas, creaciones…).
+   (un único archivo con todo: despensa, lista, restricciones, creaciones…).
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '1.5.4';
+  S.VERSION = '2.0.0';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -29,7 +29,8 @@
     },
     mins: m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`,
     hash(str) { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); },
-    debounce(fn, ms = 200) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+    debounce(fn, ms = 200) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; },
+    listY: arr => arr.length < 2 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1]
   };
 
   /* ---------- Índices de datos ---------- */
@@ -55,7 +56,6 @@
     r.hue = catHue[r.cats[0]] ?? 30; r.total = r.prep + r.cook + r.rest;
     r.cuisine = S.cuisines[(S.recipeCuisine || {})[r.id]] ? S.recipeCuisine[r.id] : 'diario';
   });
-  /* Nombre del estilo de cocina y detalle de origen (oculto si es genérico) */
   S.cuisineName = r => (S.cuisines[r && r.cuisine] || S.cuisines.diario).name;
   S.originDetail = r => (r && r.origin && !(S.genericOrigins || []).includes(r.origin) ? r.origin : '');
 
@@ -80,14 +80,13 @@
       if (!i) return { contains: [], may: [], compound: true, unknown: true };
       return { contains: [...i.al], may: [...i.may], compound: i.compound, unknown: false };
     },
-    /* Alérgenos de una receta o versión (preparado para la fase 3).
-       Solo cuentan los ingredientes esenciales y los opcionales marcados;
-       los opcionales desmarcados se devuelven aparte como aviso. */
+    /* Alérgenos de una receta o versión: solo cuentan los ingredientes esenciales
+       y los opcionales marcados; los desmarcados se devuelven aparte (ifAdded). */
     recipeAllergens(r) {
       const contains = new Set(), may = new Set(), compound = [], unknown = [], ifAdded = {};
       r.ings.forEach(ing => {
         const a = Rel.allergens(ing.id);
-        if (ing.opt && ing.on === false) { if (a.contains.length) ifAdded[ing.id] = a.contains; return; }
+        if (ing.opt && ing.on === false) { ifAdded[ing.id] = a.contains; return; }
         a.contains.forEach(x => contains.add(x));
         a.may.forEach(x => may.add(x));
         if (a.unknown) unknown.push(ing.id); else if (a.compound) compound.push(ing.id);
@@ -109,11 +108,10 @@
 
   /* ---------- Estado persistente ----------
      v1: despensa, utensilios, productos propios, favoritas, hechas, lista, tema
-     v2: + preferencias alimentarias (diet) y laboratorio
+     v2: + restricciones alimentarias (diet) y laboratorio
      v3: + plato en construcción del taller (lab.draft) y creaciones guardadas
-     Formato de copia 4 (v1.5.0): las creaciones pueden ser «versiones» de
-     recetas oficiales (kind: 'recipe'). Desde v1.5.1 guardan su dificultad.
-     Desde v1.5.2 se recuerda la vista de Recetas (cols: 2 o 4). */
+     Copia formato 4: versiones de recetas (kind: 'recipe'), dificultad propia,
+     vista de Recetas (cols) y, desde v2.0.0, restricciones en uso. */
   const KEY = 'solera.state.v1';
   const STATE_VERSION = 3;
   const BACKUP_FORMAT = 4;
@@ -124,6 +122,8 @@
     custom: [],
     favs: {}, done: {},
     list: [],
+    /* Restricciones: allergies e intolerances admiten claves de alérgeno
+       (p. ej. 'gluten') o ids de ingrediente; disliked, solo ingredientes. */
     diet: { allergies: [], intolerances: [], disliked: [], liked: [] },
     lab: { draft: null },
     creations: [],
@@ -158,7 +158,6 @@
 
   const findByName = name => { const id = nameIndex.get(U.norm(name)); return id ? S.ing[id] : null; };
 
-  /* Plato del taller */
   const SLOT_IDS = new Set((S.labSlots || []).map(s => s.id));
   const CONCEPT_IDS = new Set((S.labConcepts || []).map(c => c.id));
   function sanitizeDish(raw, knownIng) {
@@ -188,7 +187,6 @@
     };
   }
 
-  /* Versión de una receta oficial (kind: 'recipe') */
   const UNIT_OK = v => /^[a-záéíóúñ]{0,12}$/i.test(v);
   function sanitizeVariant(raw, knownIng) {
     if (!isObj(raw) || !Array.isArray(raw.ings) || !Array.isArray(raw.steps)) return null;
@@ -265,11 +263,17 @@
       });
     }
 
+    /* Restricciones: una misma clave no puede estar a la vez en alergias e
+       intolerancias (gana alergia); un ingrediente con alergia o intolerancia
+       no se repite en descartes. */
     if (isObj(raw.diet)) {
       const alKeys = new Set(Object.keys(S.allergens));
-      const ingList = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(knownIng))] : [];
-      const alOrIng = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(x => alKeys.has(x) || knownIng(x)))] : [];
-      base.diet = { allergies: alOrIng(raw.diet.allergies), intolerances: alOrIng(raw.diet.intolerances), disliked: ingList(raw.diet.disliked), liked: ingList(raw.diet.liked) };
+      const ingList = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(knownIng))].slice(0, 200) : [];
+      const alOrIng = v => Array.isArray(v) ? [...new Set(v.map(x => fix(str(x, 45))).filter(x => alKeys.has(x) || knownIng(x)))].slice(0, 200) : [];
+      const allergies = alOrIng(raw.diet.allergies);
+      const intolerances = alOrIng(raw.diet.intolerances).filter(x => !allergies.includes(x));
+      const disliked = ingList(raw.diet.disliked).filter(x => !allergies.includes(x) && !intolerances.includes(x));
+      base.diet = { allergies, intolerances, disliked, liked: ingList(raw.diet.liked) };
     }
 
     const fixDish = d => isObj(d) && Array.isArray(d.items)
@@ -321,11 +325,11 @@
     sanitizeDish: d => sanitizeDish(d, Store.knownIng),
     sanitizeVariant: d => sanitizeVariant(d, Store.knownIng),
 
-    /* Lo que falta para una receta o versión: solo ingredientes ESENCIALES. */
+    /* Lo que falta: solo ingredientes ESENCIALES. */
     missing(r) { return r.ings.filter(i => i.id !== 'sal' && !i.opt && !state.pantry[i.id]); },
     missingTools(r) { return r.tools.filter(t => !state.tools[t]); },
     canMake(r) { return !Store.missing(r).length && !Store.missingTools(r).length; },
-    /* Para la lista de la compra: esenciales que faltan + opcionales marcados que faltan */
+    /* Lista de la compra: esenciales que faltan + opcionales marcados que faltan */
     toBuy(r, onMap) {
       return r.ings.filter(i => i.id !== 'sal' && !state.pantry[i.id] && (!i.opt || (onMap ? onMap[i.id] !== false : i.on !== false)));
     },
@@ -341,10 +345,6 @@
         });
       });
       return added;
-    },
-    addRecipeToList(r, serves, onMap) {
-      const k = serves / r.serves;
-      return Store.addToList(Store.toBuy(r, onMap).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit })), r.name);
     },
     addManual(name) {
       const clean = String(name).trim().slice(0, 60);
@@ -379,12 +379,14 @@
       if (!isObj(data) || data.app !== 'Solera' || !isObj(data.state)) throw new Error('El archivo no es una copia de Solera.');
       if (Number.isFinite(data.format) && data.format > BACKUP_FORMAT) throw new Error('La copia es de una versión más reciente de Solera. Actualiza la aplicación.');
       const clean = sanitize(data.state);
+      const d = clean.diet;
       return {
         state: clean,
         summary: {
           exported: data.exported ? new Date(data.exported) : null,
           pantry: Object.keys(clean.pantry).length, list: clean.list.length,
-          favs: Object.keys(clean.favs).length, custom: clean.custom.length, creations: clean.creations.length
+          favs: Object.keys(clean.favs).length, custom: clean.custom.length, creations: clean.creations.length,
+          diet: d.allergies.length + d.intolerances.length + d.disliked.length
         }
       };
     },

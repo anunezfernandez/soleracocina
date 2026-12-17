@@ -2,20 +2,12 @@
    Solera · Datos del taller creativo (laboratorio)
 
    El taller sigue el método de trabajo de elBulli adaptado a casa:
-   1. Producto     → se parte de un ingrediente.
-   2. Asociar      → se combinan productos por afinidad (o por contraste).
-   3. Técnica y concepto → se decide cómo se cocina cada parte y,
-                     si se quiere, se aplica un concepto creativo.
-   4. Ficha        → se documenta el plato: ingredientes, pasos y notas de cata.
-
+   1. Producto · 2. Asociar · 3. Técnica y concepto · 4. Ficha.
    Todo lo que hay aquí son RECOMENDACIONES. El usuario puede añadir
    cualquier ingrediente a cualquier hueco y en la cantidad que quiera.
    ========================================================== */
 window.SOLERA = window.SOLERA || {};
 
-/* ---------- Huecos del plato ----------
-   rec: número habitual de elementos [mínimo, máximo]. Es orientativo:
-   superar el máximo solo muestra un aviso suave. */
 SOLERA.labSlots = [
   { id: 'proteina', name: 'Proteína principal',      icon: '🍗', roles: ['proteina'], rec: [0, 1], hint: 'Vacío = plato vegetal.' },
   { id: 'base',     name: 'Base o acompañamiento',   icon: '🍚', roles: ['base'],     rec: [0, 1], hint: 'Lo que sostiene el plato.' },
@@ -25,9 +17,6 @@ SOLERA.labSlots = [
   { id: 'toque',    name: 'Toque final',             icon: '🌿', roles: ['toque'],    rec: [0, 2], hint: 'Lo que se añade al servir.' }
 ];
 
-/* ---------- Atajos de sabor ----------
-   Añaden varios ingredientes de golpe. No son cerrados: se pueden combinar
-   entre sí y quitar o añadir lo que se quiera después. */
 SOLERA.labProfiles = [
   { id: 'mediterraneo', name: 'Mediterráneo', icon: '🫒', ings: ['tomate_triturado', 'ajo', 'albahaca', 'oregano'] },
   { id: 'cremoso',      name: 'Cremoso',      icon: '🥛', ings: ['nata', 'cebolla', 'pimienta'] },
@@ -39,7 +28,6 @@ SOLERA.labProfiles = [
   { id: 'ajillo',       name: 'Al ajillo',    icon: '🧄', ings: ['ajo', 'guindilla', 'perejil', 'aceite'] }
 ];
 
-/* ---------- Conceptos creativos ---------- */
 SOLERA.labConcepts = [
   { id: 'clasico',        name: 'Clásico',           icon: '🍽️', desc: 'Sin concepto: el plato tal como lo has combinado.' },
   { id: 'asociacion',     name: 'Asociación',        icon: '🔗', desc: 'Busca un ingrediente que conecte con varios de los que ya tienes.' },
@@ -51,7 +39,6 @@ SOLERA.labConcepts = [
   { id: 'minimalismo',    name: 'Minimalismo',       icon: '◯',  desc: 'Quédate con lo esencial: menos ingredientes, más protagonismo.' }
 ];
 
-/* Cocinas para el concepto «Adaptación» */
 SOLERA.labKits = {
   'Andalucía': ['aceite', 'ajo', 'pimenton', 'vinagre'],
   'Japón': ['soja', 'jengibre', 'sesamo', 'cebolleta'],
@@ -61,10 +48,7 @@ SOLERA.labKits = {
   'Magreb': ['comino', 'canela', 'limon', 'pimenton']
 };
 
-/* ---------- Afinidades adicionales ----------
-   «Afinidad» = dos ingredientes que suelen funcionar juntos en cocina.
-   Estos pares completan las listas «Combina con» de cada ingrediente
-   (se aplican en los dos sentidos). Son la base de las recomendaciones. */
+/* Afinidades adicionales (se aplican en los dos sentidos) */
 SOLERA.pairsExtra = [
   ['pollo','champinones'],['pollo','arroz'],['pollo','cuscus'],['pollo','pimiento'],['pollo','cebolla'],['pollo','yogur'],['pollo','nata'],
   ['pollo','tomate_triturado'],['pollo','espinacas'],['pollo','calabacin'],['pollo','leche_coco'],['pollo','jengibre'],['pollo','pimenton'],
@@ -102,7 +86,6 @@ SOLERA.pairsExtra = [
   ['queso_curado','albahaca'],['limon','perejil'],['aguacate','cilantro'],['jengibre','lima'],['jengibre','ajo']
 ];
 
-/* ---------- Ración orientativa por persona ---------- */
 SOLERA.labPortions = {
   pollo: [150, 'g'], pavo: [150, 'g'], cerdo: [150, 'g'], ternera_picada: [125, 'g'], salmon: [1, 'lomo'], merluza: [150, 'g'],
   gambas: [100, 'g'], atun: [1, 'lata'], tofu: [125, 'g'], huevo: [2, 'ud'], garbanzos: [130, 'g'], lentejas: [130, 'g'],
@@ -117,7 +100,6 @@ SOLERA.labPortions = {
 };
 SOLERA.labPortionByRole = { proteina: [150, 'g'], base: [80, 'g'], verdura: [100, 'g'] };
 
-/* Nombres cortos para titular los platos */
 SOLERA.labShort = {
   pollo: 'pollo', pavo: 'pavo', cerdo: 'cerdo', ternera_picada: 'ternera', salmon: 'salmón', merluza: 'merluza', gambas: 'gambas', atun: 'atún',
   huevo: 'huevo', garbanzos: 'garbanzos', lentejas: 'lentejas', tofu: 'tofu', bacon: 'bacon', jamon_serrano: 'jamón', jamon_york: 'jamón cocido',
@@ -132,7 +114,6 @@ SOLERA.labSauceWord = {
   leche_coco: 'al coco', tomate_triturado: 'con tomate', tomate_frito: 'con tomate', caldo: 'en caldo', tahini: 'con tahini', cacahuete: 'con cacahuete'
 };
 
-/* ---------- Preparación por grupo culinario ---------- */
 SOLERA.labPrep = {
   ave:              { tech: 'maillard', min: 7,  note: 'en dados o tiras' },
   cerdo:            { tech: 'maillard', min: 8,  note: 'en dados o filetes finos' },
@@ -165,7 +146,6 @@ SOLERA.labPrepById = {
   boniato: { tech: 'asar', min: 18, note: 'en dados, a 190 °C' }
 };
 
-/* Frase por técnica para los pasos orientativos */
 SOLERA.labTechStep = {
   maillard:  'Dora en sartén muy caliente con un hilo de aceite, sin mover al principio',
   asar:      'Asa en el horno o la airfryer a 200 °C, dando la vuelta a mitad',
@@ -182,5 +162,4 @@ SOLERA.labTechStep = {
   bechamel:  'Liga con un roux de mantequilla y harina',
   desglasar: 'Dora y desglasa la sartén con un chorrito de caldo o agua para hacer la salsa'
 };
-/* Minutos orientativos cuando el usuario cambia la técnica por defecto */
 SOLERA.labTechMin = { maillard: 6, asar: 15, confitar: 15, freir: 5, marinar: 36, glasear: 8, escalfar: 3, cuajar: 4, sofreir: 8, absorcion: 22, emulsion: 2, infusionar: 10, bechamel: 6, desglasar: 7 };

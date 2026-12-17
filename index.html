@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Solera · Cocina con sol</title>
-  <meta name="description" content="Solera: recetario personal con despensa, técnicas, laboratorio de ingredientes y lista de la compra. Funciona sin servidor y guarda tus datos en tu equipo.">
+  <meta name="description" content="Solera: recetario personal con despensa, técnicas, laboratorio de ingredientes, alergias y lista de la compra. Funciona sin servidor y guarda tus datos en tu equipo.">
   <meta name="theme-color" content="#FBF5EA">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='16' fill='%23E2A13A'/%3E%3Cg stroke='%23A43B26' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M32 4v8M32 52v8M4 32h8M52 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6'/%3E%3C/g%3E%3C/svg%3E">
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/lab.css">
   <link rel="stylesheet" href="css/recipe.css">
+  <link rel="stylesheet" href="css/diet.css">
   <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
@@ -58,6 +59,7 @@
         <a href="#/compra" data-route="compra">Compra<span class="badge" id="listBadge" aria-label="productos en la lista"></span></a>
       </nav>
       <div class="top-actions">
+        <a class="icon-btn diet-btn" id="dietBtn" href="#/cocina/restricciones" aria-label="Restricciones alimentarias" title="Alergias, intolerancias y descartes">🛡️<span class="ibadge" id="dietBadge" aria-hidden="true"></span></a>
         <a class="icon-btn" href="#/datos" aria-label="Datos y ajustes" title="Datos y ajustes">⚙️</a>
         <button class="icon-btn" type="button" id="themeBtn" aria-label="Cambiar tema">🌙</button>
       </div>
@@ -79,7 +81,7 @@
         <p>Recetas de todo el mundo, cocinadas desde el sur.</p>
         <small>© <span id="year"></span> · Funciona sin conexión y sin cuenta. Tus datos se quedan en tu equipo.</small>
       </div>
-      <nav aria-label="Pie" class="row"><a href="#/recetas">Recetas</a><a href="#/tecnicas">Técnicas</a><a href="#/ingredientes">Laboratorio</a><a href="#/datos">Datos y copia de seguridad</a></nav>
+      <nav aria-label="Pie" class="row"><a href="#/recetas">Recetas</a><a href="#/tecnicas">Técnicas</a><a href="#/ingredientes">Laboratorio</a><a href="#/cocina/restricciones">Alergias e intolerancias</a><a href="#/datos">Datos y copia de seguridad</a></nav>
     </div>
   </footer>
 
@@ -93,6 +95,7 @@
   <script src="data/cuisines.js"></script>
   <script src="data/lab.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/diet.js"></script>
   <script src="js/fx.js"></script>
   <script src="js/lab.js"></script>
   <script src="js/views.js"></script>

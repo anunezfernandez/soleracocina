@@ -6,35 +6,16 @@
    ========================================================== */
 
 :root {
-  --cal: #FBF5EA;
-  --cal-2: #F4E9D6;
-  --cal-3: #EADBC2;
-  --albero: #E2A13A;
-  --albero-2: #F3C66E;
-  --naranja: #E9702A;
-  --almagra: #A43B26;
-  --almagra-2: #C8553B;
-  --azulejo: #1C4C88;
-  --azulejo-2: #3D7BC4;
-  --aceituna: #56662A;
-  --aceituna-2: #8C9C4A;
-  --azahar: #FFF9EE;
-  --tinta: #2A1C13;
-  --tinta-2: #5C4636;
+  --cal: #FBF5EA; --cal-2: #F4E9D6; --cal-3: #EADBC2;
+  --albero: #E2A13A; --albero-2: #F3C66E; --naranja: #E9702A;
+  --almagra: #A43B26; --almagra-2: #C8553B;
+  --azulejo: #1C4C88; --azulejo-2: #3D7BC4;
+  --aceituna: #56662A; --aceituna-2: #8C9C4A;
+  --azahar: #FFF9EE; --tinta: #2A1C13; --tinta-2: #5C4636;
 
-  /* Roles */
-  --bg: var(--cal);
-  --bg-2: var(--cal-2);
-  --surface: #FFFDF8;
-  --surface-2: var(--cal-2);
-  --text: var(--tinta);
-  --text-2: var(--tinta-2);
-  --line: rgba(42, 28, 19, .14);
-  --accent: var(--almagra);
-  --accent-ink: #FFF7EC;
-  --sun: var(--albero);
-  --ok: var(--aceituna);
-  --focus: var(--azulejo-2);
+  --bg: var(--cal); --bg-2: var(--cal-2); --surface: #FFFDF8; --surface-2: var(--cal-2);
+  --text: var(--tinta); --text-2: var(--tinta-2); --line: rgba(42, 28, 19, .14);
+  --accent: var(--almagra); --accent-ink: #FFF7EC; --sun: var(--albero); --ok: var(--aceituna); --focus: var(--azulejo-2);
   --shadow: 0 1px 2px rgba(60, 30, 10, .06), 0 12px 32px -12px rgba(120, 60, 20, .28);
   --shadow-lg: 0 30px 80px -30px rgba(120, 50, 10, .45);
 
@@ -43,19 +24,15 @@
   --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --font-body: 'Outfit', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 
-  --r-sm: 12px;
-  --r-md: 22px;
-  --r-lg: 36px;
+  --r-sm: 12px; --r-md: 22px; --r-lg: 36px;
   --blob: 62% 38% 46% 54% / 55% 45% 55% 45%;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
   --header-h: 76px;
   --wrap: min(1220px, 100% - 2.5rem);
-
   color-scheme: light;
 }
 
-/* Noche andaluza */
 :root[data-theme="dark"] {
   --bg: #16100C; --bg-2: #201711; --surface: #241A13; --surface-2: #2E2219;
   --text: #F7EBDA; --text-2: #CDB8A0; --line: rgba(247, 235, 218, .14);
@@ -80,7 +57,6 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-/* overflow-x: clip evita el scroll horizontal (también en Safari) sin romper position: sticky */
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 16px); overflow-x: clip; }
 body {
   margin: 0; min-height: 100vh; min-height: 100dvh;
@@ -90,12 +66,9 @@ body {
   transition: background-color .5s var(--ease-out), color .5s var(--ease-out);
 }
 body.locked { overflow: hidden; }
-
-/* Grano sutil para dar textura de cal */
 body::before {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: .5; mix-blend-mode: multiply;
-  background-image: radial-gradient(rgba(120, 70, 30, .06) 1px, transparent 1px);
-  background-size: 3px 3px;
+  background-image: radial-gradient(rgba(120, 70, 30, .06) 1px, transparent 1px); background-size: 3px 3px;
 }
 :root[data-theme="dark"] body::before { mix-blend-mode: screen; opacity: .25; }
 

@@ -7,10 +7,8 @@
   const root = document.documentElement;
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || root.classList.contains('reduce-motion');
   const fine = matchMedia('(pointer: fine)').matches;
-
   const Fx = S.Fx = {};
 
-  /* ---------- Intro: amanecer (una vez por sesión) ---------- */
   Fx.intro = function () {
     const el = $('#intro');
     if (!el) return;
@@ -32,9 +30,7 @@
     setTimeout(end, 2600);
   };
 
-  /* ---------- Apariciones al hacer scroll ----------
-     1. IntersectionObserver. 2. Comprobación por posición en cada scroll.
-     3. Red de seguridad a los 2,5 s. Ningún contenido queda oculto. */
+  /* Apariciones: IntersectionObserver + comprobación por posición + red de seguridad */
   const settle = el => {
     if (!el.matches('.rcard, .door')) return;
     const delay = reduce() ? 0 : 1250 + (parseFloat(getComputedStyle(el).getPropertyValue('--stagger')) || 0) * 70;
@@ -51,7 +47,6 @@
       entries.forEach(e => { if (e.isIntersecting) reveal(e.target); });
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
   }
-
   function revealByRect(margin = .92) {
     $$('[data-reveal]:not(.in)').forEach(el => {
       const r = el.getBoundingClientRect();
@@ -63,10 +58,7 @@
 
   let safety;
   Fx.scan = function (scope = document) {
-    $$('[data-reveal]:not(.in)', scope).forEach(el => {
-      if (reduce() || !io) reveal(el);
-      else io.observe(el);
-    });
+    $$('[data-reveal]:not(.in)', scope).forEach(el => { if (reduce() || !io) reveal(el); else io.observe(el); });
     requestAnimationFrame(() => revealByRect());
     clearTimeout(safety);
     safety = setTimeout(() => revealByRect(1), 2500);
@@ -74,7 +66,6 @@
     $$('.tilt', scope).forEach(tilt);
   };
 
-  /* ---------- Scroll: progreso solar, cabecera y parallax ---------- */
   let ticking = false;
   function onScroll() {
     if (ticking) return; ticking = true;
@@ -96,7 +87,6 @@
   addEventListener('load', () => revealByRect());
   Fx.refresh = onScroll;
 
-  /* ---------- Contadores ---------- */
   function countUp(el) {
     if (el.dataset.counted) return; el.dataset.counted = 1;
     const to = +el.dataset.count || 0;
@@ -114,7 +104,6 @@
     obs.observe(el);
   }
 
-  /* ---------- Tarjetas que se inclinan ---------- */
   function tilt(el) {
     if (!fine || el.dataset.tilt) return; el.dataset.tilt = 1;
     el.addEventListener('pointermove', e => {
@@ -126,7 +115,6 @@
     el.addEventListener('pointerleave', () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); });
   }
 
-  /* ---------- Botones magnéticos + onda al pulsar ---------- */
   document.addEventListener('pointermove', e => {
     if (!fine || reduce()) return;
     const m = e.target.closest?.('.magnetic');
@@ -146,7 +134,6 @@
     b.appendChild(s); setTimeout(() => s.remove(), 700);
   });
 
-  /* ---------- Cursor solar ---------- */
   Fx.cursor = function () {
     const c = $('.cursor-sun');
     if (!c || !fine) return;
@@ -161,14 +148,12 @@
     document.addEventListener('pointerleave', () => c.classList.remove('on'));
   };
 
-  /* ---------- Avisos ---------- */
   S.toast = function (msg) {
     const box = $('#toast'); if (!box) return;
     const d = document.createElement('div'); d.textContent = msg; box.appendChild(d);
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = 0; setTimeout(() => d.remove(), 400); }, 2600);
   };
 
-  /* ---------- Sonido de temporizador ---------- */
   let ctx;
   Fx.beep = function () {
     try {

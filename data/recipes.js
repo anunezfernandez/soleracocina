@@ -10,7 +10,7 @@
    Pasos: "texto|minutos" activa un temporizador en ese paso.
 
    Las recetas oficiales no se modifican: cualquier cambio (sustituir,
-   añadir o quitar un ingrediente esencial, cantidades, tiempos o pasos)
+   añadir o quitar un ingrediente, cantidades, tiempos o pasos)
    se guarda como una creación propia en el laboratorio.
    ========================================================== */
 window.SOLERA = window.SOLERA || {};
@@ -166,11 +166,7 @@ SOLERA.categories = {
   ];
 })();
 
-/* ---------- Sustituciones en los pasos ----------
-   Palabras con las que cada ingrediente aparece en el texto de los pasos.
-   Al sustituir un ingrediente, esas palabras se cambian por el nombre del
-   sustituto (con su artículo). Si un ingrediente no aparece aquí, se usa
-   su nombre corto del laboratorio. */
+/* ---------- Sustituciones en los pasos ---------- */
 SOLERA.stepTerms = {
   huevo: ['huevos', 'huevo'], patata: ['patatas', 'patata'], ternera_picada: ['carne'], queso_curado: ['queso'],
   queso_lonchas: ['queso'], tomate_triturado: ['tomate'], tomate_frito: ['tomate'], jamon_serrano: ['jamón'],
@@ -178,7 +174,6 @@ SOLERA.stepTerms = {
   atun: ['atún'], cuscus: ['cuscús'], champinones: ['champiñones'], tortillas: ['tortillas'], pan_burger: ['pan'],
   pan_molde: ['pan'], leche_coco: ['leche de coco'], pimiento: ['pimiento'], cebolla: ['cebolla'], aceite: ['aceite']
 };
-/* Nombre y artículo con los que entra un sustituto en el texto de los pasos */
 SOLERA.stepNames = {
   pollo: ['el', 'pollo'], pavo: ['el', 'pavo'], tofu: ['el', 'tofu'], cerdo: ['el', 'cerdo'], garbanzos: ['los', 'garbanzos'],
   lentejas: ['las', 'lentejas'], champinones: ['los', 'champiñones'], jamon_serrano: ['el', 'jamón'], bacon: ['el', 'bacon'],

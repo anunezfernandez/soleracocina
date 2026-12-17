@@ -1,0 +1,153 @@
+/* ==========================================================
+   Solera · Alergias, intolerancias y descartes
+   Colores: alergia (rojo granada), intolerancia (ocre), no me gusta (gris
+   cálido) y revisar etiqueta (azul azulejo). Siempre van acompañados de
+   icono y texto: el color nunca es la única señal.
+   ========================================================== */
+:root {
+  --dz-al: #B3261E; --dz-al-bg: #FBE3DF;
+  --dz-in: #9A5B00; --dz-in-bg: #FCEFD6;
+  --dz-no: #6E5E52; --dz-no-bg: #EEE6DC;
+  --dz-chk: #1C4C88; --dz-chk-bg: #E1ECF8;
+}
+:root[data-theme="dark"] {
+  --dz-al: #FF8A7A; --dz-al-bg: #3D1814; --dz-in: #F2B84B; --dz-in-bg: #3A2A0E;
+  --dz-no: #CDB8A0; --dz-no-bg: #2E2419; --dz-chk: #9CC3F5; --dz-chk-bg: #14243A;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --dz-al: #FF8A7A; --dz-al-bg: #3D1814; --dz-in: #F2B84B; --dz-in-bg: #3A2A0E;
+    --dz-no: #CDB8A0; --dz-no-bg: #2E2419; --dz-chk: #9CC3F5; --dz-chk-bg: #14243A;
+  }
+}
+/* La tarjeta crema del taller mantiene la paleta clara también de noche */
+.t-card { --dz-al: #B3261E; --dz-al-bg: #FBE3DF; --dz-in: #9A5B00; --dz-in-bg: #FCEFD6; --dz-no: #6E5E52; --dz-no-bg: #EEE6DC; --dz-chk: #1C4C88; --dz-chk-bg: #E1ECF8; }
+
+.dz-ico { display: inline-block; margin-right: .3rem; font-size: .95em; line-height: 1; text-decoration: none; }
+
+/* --- Chips de ingrediente marcados --- */
+.chip.dz-al { border-color: var(--dz-al); border-width: 2px; }
+.chip.dz-in { border-color: var(--dz-in); border-width: 2px; }
+.chip.dz-no { border-color: var(--dz-no); border-style: dashed; }
+.chip.dz-chk { border-color: var(--dz-chk); border-style: dotted; }
+.chip.dz-al:not([aria-pressed="true"]) { color: var(--dz-al); background: var(--dz-al-bg); }
+.chip.dz-in:not([aria-pressed="true"]) { color: var(--dz-in); background: var(--dz-in-bg); }
+.chip.dz-no:not([aria-pressed="true"]) { color: var(--dz-no); background: var(--dz-no-bg); }
+.chip.tag.dz-chk, .chip.tag.dz-off { background: var(--dz-chk-bg); color: var(--dz-chk); }
+.chip.tag.dz-off { background: var(--bg-2); color: var(--text-2); }
+.chip.tag.dz-no { background: var(--dz-no-bg); color: var(--dz-no); }
+.chip.have.dz-al[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--dz-al); }
+.chip.have.dz-in[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--dz-in); }
+
+/* --- Etiquetas de receta --- */
+.pill.dz-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.dz-al { background: var(--dz-al); color: #fff; }
+.pill.dz-in { background: var(--dz-in); color: #fff; }
+:root[data-theme="dark"] .pill.dz-al, :root[data-theme="dark"] .pill.dz-in { color: #1B110B; }
+.rcard .status { max-width: calc(100% - 4.4rem); }
+.rcard.dz-noapt .art { filter: saturate(.35); }
+.rcard.dz-noapt .art .emoji { opacity: .65; }
+.t-creation.dz-noapt { box-shadow: inset 0 0 0 2px var(--dz-al-bg), var(--shadow); }
+
+/* --- Avisos en ficha y taller --- */
+.dz-box { margin: 0 0 1.2rem; padding: .85rem 1rem; border-radius: 18px; border-left: 5px solid; display: grid; gap: .6rem; }
+.dz-box p { margin: 0; }
+.dz-box.dz-al { background: var(--dz-al-bg); border-color: var(--dz-al); color: var(--text); }
+.dz-box.dz-al b { color: var(--dz-al); }
+.dz-box.dz-in { background: var(--dz-in-bg); border-color: var(--dz-in); color: var(--text); }
+.dz-box.dz-in b { color: var(--dz-in); }
+.dz-box.dz-no { background: var(--dz-no-bg); border-color: var(--dz-no); color: var(--text); }
+.t-card .dz-box { color: var(--text); }
+.dz-hint { font-size: .82rem; color: var(--text-2); }
+.dz-note { margin: .4rem 0 1rem; font-size: .88rem; color: var(--text-2); }
+.dz-note.dz-chk, .t-note.dz-chk { color: var(--dz-chk); background: var(--dz-chk-bg); padding: .55rem .8rem; border-radius: 14px; }
+.dz-why { color: var(--dz-al); font-weight: 600; }
+.rv-ing.dz-in .dz-why, .item.dz-in .dz-why { color: var(--dz-in); }
+.rv-ing.dz-no .dz-why, .item.dz-no .dz-why { color: var(--dz-no); }
+.rv-ing.dz-chk .dz-why, .item.dz-chk .dz-why { color: var(--dz-chk); }
+.rv-ing.dz-al .rv-name { color: var(--dz-al); font-weight: 600; }
+.rv-ing.dz-in .rv-name { color: var(--dz-in); font-weight: 600; }
+.rv-ing.dz-al.off .rv-name, .rv-ing.dz-in.off .rv-name { font-weight: 400; }
+.rv-opt.dz-al { border-color: var(--dz-al); background: var(--dz-al-bg); }
+.rv-opt.dz-in { border-color: var(--dz-in); background: var(--dz-in-bg); }
+.rv-opt.dz-no { border-style: dashed; }
+.rv-opt .dz-why { font-weight: 600; }
+.ing-list li.dz-al > span:first-child { color: var(--dz-al); font-weight: 600; }
+.ing-list li.dz-in > span:first-child { color: var(--dz-in); font-weight: 600; }
+
+/* --- Bloque de alérgenos en la ficha --- */
+.dz-algrow { display: grid; grid-template-columns: 9rem 1fr; gap: .4rem .8rem; align-items: start; margin: .5rem 0; }
+.dz-algrow .label { padding-top: .35rem; }
+.chip.tag.dz-alg { background: var(--bg-2); }
+.chip.tag.dz-mine { background: var(--dz-al); color: #fff; font-weight: 700; }
+:root[data-theme="dark"] .chip.tag.dz-mine { color: #1B110B; }
+@media (max-width: 480px) { .dz-algrow { grid-template-columns: 1fr; } }
+
+/* --- Explorador --- */
+.dz-info { margin: 0 0 .6rem; font-size: .9rem; }
+.dz-info b { color: var(--text); font-weight: 600; }
+.dz-status { margin: .3rem 0 .4rem; padding: .5rem .8rem; border-radius: 14px; font-weight: 600; font-size: .92rem; }
+.dz-status.dz-al { background: var(--dz-al-bg); color: var(--dz-al); }
+.dz-status.dz-in { background: var(--dz-in-bg); color: var(--dz-in); }
+.dz-status.dz-no { background: var(--dz-no-bg); color: var(--dz-no); }
+.dz-status.dz-chk { background: var(--dz-chk-bg); color: var(--dz-chk); }
+.dz-ingbtns { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.chip.dz-opt { border-width: 1.5px; border-style: solid; background: var(--surface); color: var(--text); }
+.chip.dz-opt.dz-al[aria-pressed="true"] { background: var(--dz-al); border-color: var(--dz-al); color: #fff; }
+.chip.dz-opt.dz-in[aria-pressed="true"] { background: var(--dz-in); border-color: var(--dz-in); color: #fff; }
+.chip.dz-opt.dz-no[aria-pressed="true"] { background: var(--dz-no); border-color: var(--dz-no); color: #fff; }
+:root[data-theme="dark"] .chip.dz-opt[aria-pressed="true"] { color: #1B110B; }
+
+/* --- Editor en Mi cocina --- */
+.dz-panel { scroll-margin-top: calc(var(--header-h) + 1rem); }
+.dz-panel:focus { outline: none; }
+.dz-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.dz-head h3 { margin: 0; }
+.dz-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.dz-col { padding: 1rem; border-radius: 22px; background: var(--bg-2); border-top: 4px solid; min-width: 0; }
+.dz-col.dz-al { border-color: var(--dz-al); }
+.dz-col.dz-in { border-color: var(--dz-in); }
+.dz-col.dz-no { border-color: var(--dz-no); }
+.dz-col h4 { margin: 0 0 .3rem; font-size: 1.1rem; }
+.dz-hint { margin: 0 0 .8rem; }
+.dz-alchips { margin-top: .4rem; gap: .35rem; }
+.dz-alchips .chip { min-height: 32px; padding: .2rem .7rem; font-size: .84rem; }
+.dz-col.dz-al .chip.dz-opt[aria-pressed="true"] { background: var(--dz-al); border-color: var(--dz-al); color: #fff; }
+.dz-col.dz-in .chip.dz-opt[aria-pressed="true"] { background: var(--dz-in); border-color: var(--dz-in); color: #fff; }
+:root[data-theme="dark"] .dz-col .chip.dz-opt[aria-pressed="true"] { color: #1B110B; }
+.dz-picked { margin: .45rem 0 .6rem; min-height: 32px; }
+.chip.dz-sel { min-height: 32px; font-size: .86rem; }
+.dz-col.dz-al .chip.dz-sel { background: var(--dz-al); border-color: var(--dz-al); color: #fff; }
+.dz-col.dz-in .chip.dz-sel { background: var(--dz-in); border-color: var(--dz-in); color: #fff; }
+.dz-col.dz-no .chip.dz-sel { background: var(--dz-no); border-color: var(--dz-no); color: #fff; }
+:root[data-theme="dark"] .dz-col .chip.dz-sel { color: #1B110B; }
+.dz-empty { font-size: .86rem; align-self: center; }
+.dz-q { min-height: 42px; padding: .5rem .9rem; font-size: .92rem; }
+.dz-res { margin-top: .5rem; gap: .35rem; }
+.dz-res .chip { min-height: 32px; font-size: .84rem; }
+.dz-legal { margin: 1rem 0 0; font-size: .8rem; color: var(--text-2); }
+@media (max-width: 1000px) { .dz-grid { grid-template-columns: 1fr; } }
+
+/* --- Filtros de Recetas --- */
+.dz-filter { padding: .9rem 1rem; border-radius: 20px; background: var(--bg-2); display: grid; gap: .3rem; }
+.dz-filter .chips .chip { min-height: 26px; font-size: .78rem; padding: .1rem .55rem; }
+.dz-filter .chip.tag.dz-al { background: var(--dz-al-bg); color: var(--dz-al); }
+.dz-filter .chip.tag.dz-in { background: var(--dz-in-bg); color: var(--dz-in); }
+.dz-filter .toggle { font-size: .92rem; }
+.dz-edit { font-size: .85rem; font-weight: 600; color: var(--accent); }
+.dz-hidden { color: var(--text-2); font-size: .92rem; }
+.dz-show { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dz-show:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.dz-leg { display: inline-flex; align-items: center; }
+
+/* --- Lista de la compra --- */
+.item.dz-al { box-shadow: inset 4px 0 0 var(--dz-al), 0 1px 0 var(--line); }
+.item.dz-in { box-shadow: inset 4px 0 0 var(--dz-in), 0 1px 0 var(--line); }
+.item.dz-no { box-shadow: inset 4px 0 0 var(--dz-no), 0 1px 0 var(--line); }
+.item .dz-why { font-weight: 600; }
+
+/* --- Indicador de la cabecera --- */
+.diet-btn .ibadge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 700 .68rem/18px var(--font-body);
+  text-align: center; background: var(--dz-al); color: #fff; }
+.diet-btn .ibadge:empty { display: none; }
+.diet-btn.on { border-color: var(--dz-al); }

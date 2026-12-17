@@ -48,19 +48,11 @@ SOLERA.families = {
 
 SOLERA.sections = ['Verdulería', 'Carnicería', 'Pescadería', 'Lácteos y huevos', 'Panadería', 'Despensa', 'Especias', 'Congelados', 'Otros'];
 
-/* Papel en el plato (alimenta el constructor de platos del laboratorio) */
 SOLERA.roles = {
-  proteina: 'Proteína principal',
-  base:     'Base o acompañamiento',
-  verdura:  'Verduras y complementos',
-  salsa:    'Salsa o perfil de sabor',
-  aroma:    'Aromáticos y especias',
-  toque:    'Toque final',
-  basico:   'Básicos de despensa',
-  dulce:    'Dulce y repostería'
+  proteina: 'Proteína principal', base: 'Base o acompañamiento', verdura: 'Verduras y complementos', salsa: 'Salsa o perfil de sabor',
+  aroma: 'Aromáticos y especias', toque: 'Toque final', basico: 'Básicos de despensa', dulce: 'Dulce y repostería'
 };
 
-/* Grupos culinarios: comparten uso en cocina, no necesariamente sustitución directa */
 SOLERA.groups = {
   ave: 'Aves', cerdo: 'Cerdo', vacuno: 'Vacuno', curado: 'Curados', fiambre: 'Fiambres y embutidos',
   pescado_graso: 'Pescado azul', pescado_blanco: 'Pescado blanco', conserva_pescado: 'Conservas de pescado', marisco: 'Marisco',
@@ -84,7 +76,6 @@ SOLERA.allergens = {
   const I = (id, name, fam, section, flavor, pairs, contrast, x = {}) => ({ id, name, fam, section, flavor, pairs, contrast, ...x });
 
   SOLERA.ingredients = [
-    /* --- Básicos --- */
     I('sal','Sal','basicos','Despensa','Realza cualquier sabor',[],[],
       { star:1, roles:['basico'], group:'sal', shelf:9999, pack:[1000,'g',0.4] }),
     I('aceite','Aceite de oliva virgen extra','basicos','Despensa','Afrutado, con un punto amargo',['ajo','tomate','pan','limon','naranja'],['miel'],
@@ -104,7 +95,6 @@ SOLERA.allergens = {
     I('levadura','Levadura química','basicos','Despensa','Esponja masas',['harina','huevo'],[],
       { roles:['basico'], group:'harina', compound:true, may:['gluten'], shelf:365, pack:[80,'g',1.2], alias:['polvo de hornear','impulsor'] }),
 
-    /* --- Aromáticos --- */
     I('ajo','Ajo','aromaticos','Verdulería','Punzante en crudo, dulce al confitarse',['aceite','perejil','gambas','pimenton','guindilla'],['miel','limon'],
       { star:1, roles:['aroma'], group:'aromatico', shelf:60, pack:[3,'cabeza',1.5], alias:['ajos'] }),
     I('cebolla','Cebolla','aromaticos','Verdulería','Dulce al pocharse',['ternera_picada','huevo','patata','tomate'],['vinagre'],
@@ -118,7 +108,6 @@ SOLERA.allergens = {
     I('guindilla','Guindilla','especias','Especias','Picor seco',['ajo','gambas','aceite'],['chocolate','miel'],
       { roles:['aroma','toque'], group:'especia', shelf:365, pack:[20,'g',1.5], alias:['cayena','chile seco'] }),
 
-    /* --- Hierbas --- */
     I('perejil','Perejil','hierbas','Verdulería','Herbal y fresco',['ajo','limon','gambas'],['pimenton'],
       { roles:['toque','aroma'], group:'hierba', shelf:5, pack:[1,'manojo',0.8],
         subs:[['cilantro',0.5,2,'Sabor mucho más marcado: empieza por la mitad.',1]] }),
@@ -135,7 +124,6 @@ SOLERA.allergens = {
     I('eneldo','Eneldo','hierbas','Verdulería','Anisado y fresco',['salmon','pepino','yogur'],['limon'],
       { roles:['toque','aroma'], group:'hierba', shelf:5, pack:[1,'manojo',1.2] }),
 
-    /* --- Especias --- */
     I('pimenton','Pimentón de la Vera','especias','Especias','Ahumado y dulce',['patata','huevo','gambas','cerdo'],['naranja'],
       { star:1, roles:['aroma','salsa'], group:'especia', shelf:365, pack:[75,'g',2.2], eq:{ cda:7, cdta:2.5 } }),
     I('comino','Comino','especias','Especias','Cálido y terroso',['garbanzos','cerdo','tomate','pollo'],['yogur'],
@@ -154,7 +142,6 @@ SOLERA.allergens = {
     I('sesamo','Sésamo','especias','Especias','Tostado',['soja','miel','salmon'],['lima'],
       { roles:['toque'], group:'especia', al:['sesamo'], shelf:180, pack:[100,'g',1.6], alias:['ajonjoli'] }),
 
-    /* --- Ácidos y cítricos --- */
     I('limon','Limón','acidos','Verdulería','Ácido y aromático',['aceite','pollo','pasta','gambas'],['miel','queso_curado'],
       { star:1, roles:['toque'], group:'citrico', shelf:21, pack:[1000,'g',2], eq:{ ud:130, piel:130 }, alias:['limones'],
         subs:[['lima',1,1,'Más floral; misma cantidad.',1]] }),
@@ -162,7 +149,6 @@ SOLERA.allergens = {
       { roles:['toque'], group:'citrico', shelf:21, pack:[4,'ud',1.8], alias:['limas'],
         subs:[['limon',1,1,'Menos aromático; misma cantidad.',1]] }),
 
-    /* --- Fruta --- */
     I('naranja','Naranja','frutas','Verdulería','Dulce y ácida',['aceite','canela','chocolate'],['sal','pimenton'],
       { roles:['dulce','toque'], group:'citrico', shelf:21, pack:[2000,'g',2.5], alias:['naranjas'] }),
     I('aguacate','Aguacate','frutas','Verdulería','Graso y suave',['lima','tomate','huevo'],['guindilla'],
@@ -170,7 +156,6 @@ SOLERA.allergens = {
     I('fresa','Fresa','frutas','Verdulería','Dulce ácida',['yogur','nata','azucar'],['pimienta','vinagre'],
       { roles:['dulce'], group:'fruta', shelf:3, pack:[500,'g',2.5], alias:['fresas','freson'] }),
 
-    /* --- Dulces --- */
     I('miel','Miel','dulces','Despensa','Dulce floral',['soja','limon','yogur'],['guindilla','queso_curado'],
       { roles:['dulce','salsa'], group:'endulzante', shelf:730, pack:[500,'g',5], eq:{ cda:21, cdta:7 },
         subs:[['azucar',0.8,2,'Sin el aroma floral: disuélvelo antes en un poco de líquido caliente.',1]] }),
@@ -179,7 +164,6 @@ SOLERA.allergens = {
     I('tahini','Tahini','umami','Despensa','Sésamo tostado, graso',['garbanzos','limon','ajo'],['miel'],
       { roles:['salsa'], group:'pasta_semillas', al:['sesamo'], shelf:180, pack:[300,'g',4.5], alias:['tahina','crema de sesamo'] }),
 
-    /* --- Lácteos y huevo --- */
     I('leche','Leche','lacteos','Lácteos y huevos','Suave',['canela','harina','azucar'],[],
       { roles:['basico','dulce'], group:'lacteo_graso', al:['leche'], shelf:5, pack:[1000,'ml',1] }),
     I('nata','Nata para cocinar','lacteos','Lácteos y huevos','Grasa y cremosa',['curry','pasta','chocolate'],['limon'],
@@ -208,7 +192,6 @@ SOLERA.allergens = {
           ['queso_crema',0.7,2,'Rebájalo con un poco de leche o agua.',1]
         ] }),
 
-    /* --- Carnes --- */
     I('pollo','Pechuga o contramuslo de pollo','carnes','Carnicería','Neutro, absorbe marinadas',['limon','soja','curry','ajo'],['miel'],
       { star:1, roles:['proteina'], group:'ave', shelf:2, pack:[500,'g',3.5], alias:['pechuga de pollo','contramuslo','pollo'],
         subs:[
@@ -246,7 +229,6 @@ SOLERA.allergens = {
     I('salchichas','Salchichas','carnes','Carnicería','Ahumado suave',['mostaza','patata'],[],
       { roles:['proteina'], group:'fiambre', compound:true, may:['gluten','leche','soja','mostaza'], shelf:14, pack:[6,'ud',2.2] }),
 
-    /* --- Del mar --- */
     I('gambas','Gambas peladas','mar','Congelados','Dulce y yodado',['ajo','guindilla','limon'],['naranja'],
       { roles:['proteina'], group:'marisco', al:['crustaceos'], shelf:90, pack:[400,'g',6.5], alias:['langostinos','gambas'],
         subs:[
@@ -262,7 +244,6 @@ SOLERA.allergens = {
     I('atun','Atún en lata','mar','Despensa','Salino',['tomate_frito','pasta','huevo'],['limon'],
       { roles:['proteina'], group:'conserva_pescado', al:['pescado'], shelf:1000, pack:[3,'lata',3.5], alias:['atun en conserva','bonito'] }),
 
-    /* --- Legumbres y proteína vegetal --- */
     I('garbanzos','Garbanzos cocidos','legumbres','Despensa','Terrosos',['comino','tahini','limon','espinacas'],['naranja'],
       { roles:['proteina','base'], group:'legumbre', compound:true, may:['sulfitos'], shelf:730, pack:[400,'g',1.1], alias:['garbanzo','garbanzos de bote'],
         subs:[['lentejas',1,1,'Se deshacen antes: añádelas al final.',0.7]] }),
@@ -276,7 +257,6 @@ SOLERA.allergens = {
           ['pavo',1.2,2,'Cocción completa; queda más seco que el tofu.',1.6]
         ] }),
 
-    /* --- Pan, pasta y grano --- */
     I('pan','Barra de pan','hidratos','Panadería','Tostado',['tomate','aceite','ajo'],[],
       { roles:['base'], group:'pan', al:['gluten'], compound:true, may:['sesamo','soja'], shelf:1, pack:[250,'g',1.1], eq:{ barra:250, ud:250, rebanada:30 }, alias:['baguette','barra'] }),
     I('pan_molde','Pan de molde','hidratos','Panadería','Blando y dulce',['mantequilla','queso_lonchas'],[],
@@ -324,7 +304,6 @@ SOLERA.allergens = {
       { roles:['base','verdura'], group:'tuberculo', shelf:21, pack:[1000,'g',2.2], alias:['batata','boniatos'],
         subs:[['patata',1,2,'Menos dulce; necesita algo más de tiempo para dorarse.',1.15]] }),
 
-    /* --- Huerta --- */
     I('tomate','Tomate maduro','verduras','Verdulería','Dulce y ácido',['aceite','ajo','albahaca','pan'],['fresa'],
       { roles:['verdura','salsa'], group:'hortaliza', shelf:6, pack:[1000,'g',2.2], eq:{ ud:150 }, alias:['tomates'],
         subs:[['tomate_triturado',0.8,2,'Solo en cocinados. En crudo (salmorejo, tostadas) no funciona igual.',1]] }),
@@ -366,7 +345,6 @@ SOLERA.allergens = {
     I('pepinillo','Pepinillos','verduras','Despensa','Ácido y crujiente',['ternera_picada','mostaza'],[],
       { roles:['toque'], group:'encurtido', compound:true, may:['mostaza','sulfitos'], shelf:365, pack:[345,'g',1.8], alias:['pepinillo','encurtidos'] }),
 
-    /* --- Frutos secos --- */
     I('almendra','Almendra','frutos_secos','Despensa','Dulce y tostada',['ajo','pan','miel','espinacas'],['chocolate'],
       { roles:['toque'], group:'fruto_seco', al:['frutos_cascara'], shelf:180, pack:[200,'g',3], alias:['almendras','almendra marcona'],
         subs:[['cacahuete',1,2,'Sabor más intenso. Atención: el cacahuete es un alérgeno distinto.',1]] }),
@@ -374,7 +352,6 @@ SOLERA.allergens = {
       { roles:['toque','salsa'], group:'fruto_seco', al:['cacahuete'], may:['frutos_cascara'], shelf:180, pack:[200,'g',1.8], alias:['cacahuetes','mani','manises'],
         subs:[['almendra',1,2,'Más suave. Atención: la almendra es un alérgeno distinto (frutos de cáscara).',1]] }),
 
-    /* --- Salsas y umami --- */
     I('tomate_frito','Tomate frito','umami','Despensa','Dulce y redondo',['atun','pasta','huevo'],[],
       { roles:['salsa'], group:'salsa_tomate', compound:true, may:['gluten'], shelf:365, pack:[400,'g',1.2],
         subs:[['tomate_triturado',1,2,'Sofríelo antes con aceite y una pizca de azúcar.',1.5]] }),

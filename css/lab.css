@@ -1,15 +1,10 @@
 /* ==========================================================
    Solera · Taller creativo del laboratorio
-   Reutiliza el panel azul (.lab), chips, botones, stepper y lista de
-   pasos existentes. Aquí solo se añade la disposición propia del taller.
    ========================================================== */
 
-/* --- Scroll independiente del taller ---
-   Norma: el panel mide como máximo dos veces el alto de la pantalla.
-   La cabecera (título y etapas) queda arriba y el contenido de la etapa
-   (.t-stage) se desplaza por dentro cuando supera ese límite.
-   Al llegar al principio o al final del taller, el gesto continúa
-   con la página, para no quedar atrapado en un panel tan alto. */
+/* Norma: el panel mide como máximo dos veces el alto de la pantalla.
+   El contenido de la etapa (.t-stage) se desplaza por dentro cuando supera
+   ese límite; al llegar al principio o al final, el gesto sigue con la página. */
 .lab.taller { display: flex; flex-direction: column; max-height: calc(200vh - var(--header-h) - 2rem); max-height: calc(200dvh - var(--header-h) - 2rem); }
 .lab.taller > .eyebrow { align-self: flex-start; }
 .t-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: auto; scroll-behavior: auto;
@@ -21,26 +16,22 @@
 .t-stage::-webkit-scrollbar-thumb { background: rgba(243, 198, 110, .7); border-radius: 8px; }
 .t-stage::-webkit-scrollbar-track { background: transparent; }
 
-/* En escritorio, el explorador acompaña al taller mientras se recorre la página */
 @media (min-width: 901px) {
   .lab-split .explorer { position: sticky; top: calc(var(--header-h) + 1rem); }
 }
-/* En móvil y tableta, la misma norma sobre el espacio útil (sin cabecera ni menú inferior) */
 @media (max-width: 900px) {
   .lab.taller { max-height: calc(200vh - 128px - 14rem); max-height: calc(200dvh - 128px - 14rem); }
   .taller .t-top h2 { font-size: clamp(1.6rem, 7vw, 2.2rem); margin: .2rem 0 .8rem !important; }
   .taller .t-steps { margin-bottom: .9rem; }
 }
 
-/* --- Etapas --- */
 .t-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-bottom: 1.2rem; flex: none; }
 .t-step { width: 100%; display: flex; align-items: center; gap: .55rem; min-height: 48px; padding: .4rem .6rem .4rem .4rem; border-radius: 999px; cursor: pointer;
   border: 1.5px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); color: #F4EADB; font-weight: 500; font-size: .88rem; text-align: left;
   transition: background .3s, border-color .3s, transform .4s var(--ease-spring); }
 .t-step:hover:not([disabled]) { background: rgba(255, 255, 255, .14); transform: translateY(-2px); }
 .t-step[disabled] { opacity: .45; cursor: not-allowed; }
-.t-num { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--blob); font: 600 1rem var(--font-display);
-  background: rgba(255, 255, 255, .14); }
+.t-num { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--blob); font: 600 1rem var(--font-display); background: rgba(255, 255, 255, .14); }
 .t-step.past .t-num { background: var(--aceituna-2); color: #1b2408; }
 .t-step.on { background: var(--albero); border-color: var(--albero); color: var(--tinta); }
 .t-step.on .t-num { background: var(--azahar); color: var(--almagra); animation: morph 10s ease-in-out infinite; }
@@ -53,7 +44,7 @@
 .t-newbtn { border: 1.5px solid rgba(255, 255, 255, .3); background: transparent; color: #F4EADB; border-radius: 999px; padding: .4rem .9rem; min-height: 40px; cursor: pointer; font-weight: 500; transition: background .3s; }
 .t-newbtn:hover { background: rgba(255, 255, 255, .12); }
 
-/* --- Tarjeta crema del taller: paleta clara fija también en tema oscuro --- */
+/* Tarjeta crema del taller: paleta clara fija también en tema oscuro */
 .t-card { --surface: #FFFDF8; --bg-2: #F1E4CE; --text: #2A1C13; --text-2: #5C4636; --line: rgba(42, 28, 19, .16);
   --accent: #A43B26; --accent-ink: #FFF7EC; --ok: #56662A; --surface-2: #F1E4CE;
   padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 28px 64px 28px 64px; background: #F4EADB; color: var(--text);
@@ -76,7 +67,6 @@
 .chip .home { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .chip[aria-pressed="true"] .home { background: currentColor; }
 
-/* --- Huecos del plato --- */
 .t-slot { padding: 1rem 0 1.1rem; border-top: 1.5px dashed var(--line); }
 .t-slot:first-of-type { margin-top: .6rem; }
 .t-slot header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin-bottom: .6rem; }
@@ -95,7 +85,6 @@
 .t-free .input { min-height: 46px; }
 .t-profiles { margin-top: .9rem; display: grid; gap: .5rem; }
 
-/* --- Técnica y concepto --- */
 .t-techs { display: grid; gap: .6rem; margin-top: .8rem; }
 .t-tech { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: .4rem .8rem; align-items: center; padding: .6rem .8rem; border-radius: 18px; background: var(--surface); }
 .t-tech select.input { min-height: 44px; padding: .5rem .8rem; }
@@ -104,7 +93,6 @@
 .t-concept { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 20px 40px 20px 40px; background: var(--surface); display: grid; gap: .8rem; }
 .t-concept-desc { margin: 0; color: var(--text-2); font-size: .92rem; }
 
-/* --- Ficha --- */
 .t-namerow { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .t-namerow .input { flex: 1; min-width: min(100%, 220px); font: 600 1.15rem var(--font-display); }
 .t-card .ing-list li.no { color: #B4511C; }
@@ -118,8 +106,6 @@
 .t-rating button[aria-pressed="true"] { color: var(--albero); background: #FFF3D6; border-color: var(--albero); }
 .t-rating button:hover { transform: scale(1.12) rotate(-12deg); }
 
-/* --- Mis creaciones --- */
 .t-creation h3 { font-size: 1.25rem; margin-bottom: .3rem; display: block; }
 .t-cactions { margin-top: 1rem; gap: .5rem; }
-.t-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: .75rem; font-weight: 700;
-  background: var(--albero); color: var(--tinta); }
+.t-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: .75rem; font-weight: 700; background: var(--albero); color: var(--tinta); }

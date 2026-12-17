@@ -1,10 +1,8 @@
 /* ==========================================================
    Solera · Recetas: ficha (opcionales, sustituciones y versiones),
    filtros y vista en cuadrícula.
-   Reutiliza la ficha existente (.sheet), chips, botones y stepper.
    ========================================================== */
 
-/* --- Aviso «Tu versión» en la cabecera --- */
 .rv-banner { grid-column: 1 / -1; display: grid; gap: .6rem; padding: .9rem 1rem; border-radius: 22px 40px 22px 40px;
   background: rgba(255, 249, 238, .82); color: var(--tinta); animation: ideaIn .6s var(--ease-spring); }
 :root[data-theme="dark"] .rv-banner { background: rgba(22, 16, 12, .55); color: var(--text); }
@@ -15,7 +13,6 @@
 .rv-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
 .rv-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 
-/* --- Ingredientes --- */
 .rv-list li.rv-ing { display: block; padding: .5rem 0; }
 .rv-list li.rv-ing::before { content: none; }
 .rv-row { display: flex; align-items: center; gap: .55rem; min-height: 36px; }
@@ -44,7 +41,6 @@
 .rv-qty small { min-width: 2.5ch; color: var(--text-2); }
 .rv-legend { font-size: .82rem; margin: .7rem 0 0; }
 
-/* --- Panel de sustituciones --- */
 .rv-panel { margin-top: .6rem; padding: .9rem; border-radius: 20px 36px 20px 36px; background: var(--bg-2); display: grid; gap: .5rem; animation: ddIn .35s var(--ease-spring); }
 .rv-panel .label { margin-top: .3rem; }
 .rv-opt { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: .1rem .5rem; width: 100%; text-align: left; cursor: pointer;
@@ -53,11 +49,9 @@
 .rv-opt small { grid-column: 1 / -1; color: var(--text-2); font-size: .82rem; line-height: 1.4; }
 .rv-opt .home { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 
-/* --- Añadir ingrediente (modo edición) --- */
 .rv-add { margin-top: .8rem; display: grid; gap: .5rem; }
 .rv-add .input { min-height: 44px; }
 
-/* --- Pasos --- */
 .rv-adj { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600;
   background: color-mix(in srgb, var(--albero) 25%, transparent); color: var(--tinta); }
 :root[data-theme="dark"] .rv-adj { color: var(--albero-2); }
@@ -69,7 +63,7 @@
 .rv-min small { color: var(--text-2); }
 .times .rv-changed b { color: var(--accent); }
 
-/* --- Dificultad: bolitas oscuras (nivel) y claras (resto) --- */
+/* --- Dificultad --- */
 .dots i { transition: background .3s, transform .35s var(--ease-spring); }
 .times .dots i { width: 9px; height: 9px; }
 .times.editing { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); }
@@ -81,7 +75,7 @@
 .rv-diffctl .dots i.on { transform: scale(1.1); }
 @media (max-width: 760px) { .rv-diffctl button { width: 32px; height: 32px; } .times.editing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* --- Filtro de dificultad en Recetas --- */
+/* --- Filtros de Recetas --- */
 .diff-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
 .chip.diff-chip { flex-direction: column; justify-content: center; gap: .3rem; padding: .55rem .4rem .5rem; min-height: 58px; border-radius: 20px; text-align: center; }
 .chip.diff-chip .dots i { width: 8px; height: 8px; }
@@ -89,7 +83,7 @@
 .chip.diff-chip[aria-pressed="true"] .dots i.on { background: var(--accent-ink); }
 #ingSel:not(:empty), #toolSel:not(:empty) { margin-top: .5rem; }
 
-/* --- Vista de Recetas: cuadrícula de 2 o 4 columnas (ordenador) --- */
+/* --- Vista de Recetas: 2 o 4 columnas (ordenador) --- */
 .view-toggle { display: none; gap: .2rem; padding: .25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
 .view-toggle button { width: 38px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer;
   transition: background .3s, color .3s, transform .35s var(--ease-spring); }
@@ -102,7 +96,6 @@
   .view-toggle { display: inline-flex; }
   .grid.cards.recipe-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid.cards.recipe-grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-  /* Tarjeta compacta para la vista de 4 columnas */
   .recipe-grid.cols-4 .rcard { border-radius: 26px; }
   .recipe-grid.cols-4 .rcard .art { height: 120px; }
   .recipe-grid.cols-4 .rcard .art::before { width: 96px; height: 96px; }
@@ -120,16 +113,12 @@
   .grid.cards.recipe-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* --- Mis creaciones: origen de la creación --- */
 .rv-origin { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
 .rv-origin .rv-link { text-transform: none; letter-spacing: 0; color: var(--accent); }
 
 /* --- Tarjeta de receta: alineación ---
-   · Dentro de la tarjeta: estilo, tiempo y dificultad en una sola línea,
-     centrados verticalmente; el estilo se recorta con «…» si no cabe.
-   · Entre tarjetas de una misma fila: el título reserva siempre dos líneas,
-     así la línea de datos queda a la misma altura en todas, y las etiquetas
-     se apoyan en la parte inferior. */
+   Estilo, tiempo y dificultad en una línea; el título reserva dos líneas para
+   que la línea de datos quede a la misma altura en toda la fila. */
 .rcard .body { display: flex; flex-direction: column; gap: .55rem; }
 .rcard h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   line-height: 1.15; min-height: calc(2 * 1.15em); }
@@ -140,8 +129,6 @@
 .rcard .meta .dots { display: inline-flex; align-items: center; vertical-align: 0; }
 .rcard .body > .chips { margin-top: auto; }
 @media (min-width: 901px) {
-  /* En la vista de 4, el estilo va en su propia línea para que no se recorte;
-     tiempo y dificultad debajo, en la misma posición en todas las tarjetas */
   .recipe-grid.cols-4 .rcard .meta { flex-wrap: wrap; gap: .25rem .55rem; }
   .recipe-grid.cols-4 .rcard .meta .m-cui { flex: 0 0 100%; }
   .recipe-grid.cols-4 .rcard .body { gap: .45rem; }
