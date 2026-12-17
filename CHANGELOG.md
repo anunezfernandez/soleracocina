@@ -1,5 +1,25 @@
 # Cambios
 
+## v2.0.0 — Alergias, intolerancias y descartes
+
+Fase 3. Solera tiene en cuenta lo que no puedes o no quieres comer en toda la app.
+
+## Añadido
+- Tres niveles de restricción: ⛔ alergia y ⚠ intolerancia (la receta deja de ser apta) y 🚫 no me gusta (se avisa). Alergias e intolerancias admiten los 14 alérgenos de declaración obligatoria o ingredientes concretos.
+- 🔎 «Revisa la etiqueta» para trazas y productos propios sin datos.
+- Editor en Mi cocina, indicador 🛡️ en la cabecera y botones de restricción en el explorador de ingredientes.
+- Recetas: «Solo recetas aptas para mí» (por defecto) y «Ocultar las que llevan algo que no me gusta», con contador de ocultas y botón «Mostrar». Tarjetas no aptas marcadas con el motivo.
+- Ficha: aviso «No apta para ti» con sustituir o quitar, y bloque de alérgenos siempre visible.
+- Laboratorio: nunca propone ingredientes restringidos; confirmación al añadirlos a mano.
+- Lista de la compra e Inicio respetan las restricciones.
+
+## Reglas
+- Solo cuentan los ingredientes que se usan. Los opcionales restringidos se desmarcan solos y la receta sigue siendo apta.
+- «Lo que tengo» ordena primero las recetas aptas.
+- Las restricciones se incluyen en la copia de seguridad (mismo archivo).
+
+# Cambios
+
 ## v1.5.4 — Estilo de cocina y alineación de las tarjetas
 
 ## Añadido
