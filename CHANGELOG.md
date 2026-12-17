@@ -1,5 +1,19 @@
 # Cambios
 
+## v2.1.0 — Alérgenos en Ajustes, como en las cartas de los restaurantes
+
+## Cambiado
+- Alergias e intolerancias sobre los 14 alérgenos oficiales (Reglamento UE 1169/2011), cada uno con su icono y descripción. «Lácteos» incluye la lactosa (como intolerancia aparece «Lactosa»); el marisco se divide en Crustáceos y Moluscos, como en la normativa.
+- Las restricciones se configuran en Ajustes, en una sección propia: 14 alérgenos, otros alimentos y «No me gusta». Enlaces desde Recetas, Inicio y el pie.
+- Explorador de ingredientes: solo un aviso con el icono del alérgeno cuando hay conflicto.
+- Ficha de receta: alérgenos como fila de iconos, al estilo de una carta.
+- Conversión automática de las restricciones guardadas por ingrediente a su alérgeno.
+
+## Quitado
+- Botón 🛡️ de la cabecera, editor de Mi cocina y botones de restricción del explorador.
+
+# Cambios
+
 ## v2.0.0 — Alergias, intolerancias y descartes
 
 Fase 3. Solera tiene en cuenta lo que no puedes o no quieres comer en toda la app.
