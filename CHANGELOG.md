@@ -1,6 +1,6 @@
 # Cambios
 
-## v2.1.1 — Diálogos propios
+## v2.2.0 — Diálogos propios
 
 Las confirmaciones y avisos ya no usan las ventanas del navegador: ahora son diálogos de Solera, con su misma línea visual.
 
