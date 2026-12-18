@@ -55,6 +55,17 @@
 .chip.have.dz-al[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--dz-al); }
 .chip.have.dz-in[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--dz-in); }
 
+/* --- Leyendas (laboratorio y Mi cocina) ---
+   Todas las entradas centradas en la misma línea, con la misma separación,
+   tanto las fijas («lo tienes», «básico recomendado») como las de restricciones. */
+.legend { align-items: center; row-gap: .5rem; }
+.legend > span { display: inline-flex; align-items: center; gap: .4rem; line-height: 1.2; }
+.legend > span:empty { display: none; }
+.legend > span:has(> .dz-leg) { gap: 1rem; flex-wrap: wrap; }
+.legend .chip { min-height: 26px; padding: .1rem .6rem; font-size: .8rem; }
+.dz-leg { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.dz-leg .dz-ico { margin-right: 0; }
+
 /* --- Etiquetas de receta --- */
 .pill.dz-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill.dz-al { background: var(--dz-al); color: #fff; }
@@ -139,23 +150,37 @@
 :root[data-theme="dark"] .alg-btn[aria-pressed="true"] { color: #1B110B; }
 .alg-tile.is-al { border-color: var(--dz-al); background: var(--dz-al-bg); }
 .alg-tile.is-in { border-color: var(--dz-in); background: var(--dz-in-bg); }
-.dz-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 2rem; margin-top: 1rem; }
-.dz-col { min-width: 0; }
-.dz-seg { display: inline-flex; gap: .2rem; padding: .2rem; margin-bottom: .6rem; border-radius: 999px; background: var(--bg-2); }
-.dz-seg button { min-height: 34px; padding: .2rem .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .84rem; font-weight: 600; color: var(--text-2); cursor: pointer; }
-.dz-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.dz-q { min-height: 44px; padding: .5rem .9rem; font-size: .95rem; }
-.dz-res { margin-top: .5rem; gap: .35rem; }
+
+/* «Otros alimentos» y «No me gusta»: dos tarjetas gemelas. Con subgrid,
+   cabecera, explicación, buscador y elegidos comparten fila y quedan a la
+   misma altura aunque los textos tengan distinta longitud. */
+.dz-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; margin-top: 1.6rem; }
+.dz-col { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: .7rem; align-content: start; min-width: 0;
+  padding: 1.1rem 1.2rem 1.2rem; border-radius: 22px; background: var(--bg-2); }
+.dz-colhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .8rem; min-height: 40px; }
+.dz-colhead .dz-sub { margin: 0; }
+.dz-col .dz-hint { margin: 0; }
+.dz-colnote { display: inline-flex; align-items: center; min-height: 34px; padding: .2rem .8rem; border-radius: 999px; background: var(--dz-no-bg); color: var(--dz-no); font-size: .82rem; font-weight: 600; }
+.dz-seg { display: inline-flex; gap: .2rem; padding: .2rem; border-radius: 999px; background: var(--surface); }
+.dz-seg button { min-height: 32px; padding: .2rem .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .84rem; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.dz-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.dz-q { min-height: 46px; padding: .5rem 1rem; font-size: .95rem; }
+.dz-res { gap: .35rem; }
+.dz-res:empty { display: none; }
 .dz-res .chip { min-height: 34px; font-size: .86rem; }
 .dz-to { color: var(--text-2); font-weight: 500; }
-.dz-picked { margin-top: .6rem; }
+.dz-picked { gap: .4rem; align-content: flex-start; }
+.dz-empty { font-size: .86rem; }
 .chip.dz-sel { min-height: 34px; font-size: .88rem; }
 .chip.dz-sel.dz-al { background: var(--dz-al); border-color: var(--dz-al); color: #fff; }
 .chip.dz-sel.dz-in { background: var(--dz-in); border-color: var(--dz-in); color: #fff; }
 .chip.dz-sel.dz-no { background: var(--dz-no); border-color: var(--dz-no); color: #fff; border-style: solid; }
 :root[data-theme="dark"] .chip.dz-sel { color: #1B110B; }
 .dz-legal { margin: 1.4rem 0 0; font-size: .8rem; color: var(--text-2); }
-@media (max-width: 760px) { .dz-two { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .dz-two { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; }
+  .dz-col { display: flex; flex-direction: column; grid-row: auto; }
+}
 
 /* --- Filtros de Recetas --- */
 .dz-filter { padding: .9rem 1rem; border-radius: 20px; background: var(--bg-2); display: grid; gap: .3rem; }
@@ -167,7 +192,6 @@
 .dz-hidden { color: var(--text-2); font-size: .92rem; }
 .dz-show { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .dz-show:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-.dz-leg { display: inline-flex; align-items: center; }
 
 /* --- Lista de la compra --- */
 .item.dz-al { box-shadow: inset 4px 0 0 var(--dz-al), 0 1px 0 var(--line); }

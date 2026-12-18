@@ -15,6 +15,10 @@
    🔎 «Revisa la etiqueta»: puede contener (trazas) o producto propio sin datos.
    Solo cuentan los ingredientes que se usan; un opcional restringido se
    desmarca solo y la receta sigue siendo apta («Sin X»).
+
+   En las tarjetas de receta solo se muestran alérgenos y etiquetas que
+   revisar: lo que no te gusta se gestiona con el filtro «Ocultar las que
+   llevan algo que no me gusta» y se avisa dentro de la ficha.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
@@ -143,11 +147,14 @@
     if (dz.status === 'intol') return `<span class="pill dz-pill dz-in" title="No apta por tus intolerancias">⚠ ${esc(U.listY(dz.intolNames))}</span>`;
     return '';
   };
-  D.tags = function (dz, max = 3) {
+  /* Etiquetas de tarjeta: solo lo relacionado con alergias e intolerancias.
+     Lo que no te gusta no se etiqueta (satura las tarjetas): para eso está
+     el filtro «Ocultar las que llevan algo que no me gusta». */
+  D.tags = function (dz, max = 2) {
     const out = [];
-    if (dz.disliked.length) out.push(`<span class="chip tag dz-no" title="Lleva ingredientes que no te gustan">🚫 ${esc(U.listY(dz.disliked.map(id => low(Store.ingName(id)))))}</span>`);
     if (dz.check.length) out.push(`<span class="chip tag dz-chk" title="${esc(dz.check.map(z => Store.ingName(z.id) + ': ' + D.reason(z)).join(' · '))}">🔎 Revisa etiquetas</span>`);
-    if (dz.optOff.length) out.push(`<span class="chip tag dz-off" title="Opcionales quitados por tus restricciones">Sin ${esc(U.listY(dz.optOff.map(z => low(Store.ingName(z.id)))))}</span>`);
+    const off = dz.optOff.filter(z => z.level === 'allergy' || z.level === 'intol');
+    if (off.length) out.push(`<span class="chip tag dz-off" title="Opcionales quitados por tus alergias o intolerancias">Sin ${esc(U.listY(off.map(z => low(Store.ingName(z.id)))))}</span>`);
     return out.slice(0, max).join('');
   };
 
@@ -171,7 +178,10 @@
     return [...d.allergies.map(k => chip('allergies', k)), ...d.intolerances.map(k => chip('intolerances', k)), ...d.disliked.map(k => chip('disliked', k))].join('');
   };
 
-  /* ---------- Sección de Ajustes ---------- */
+  /* ---------- Sección de Ajustes ----------
+     «Otros alimentos» y «No me gusta» son dos tarjetas con la misma
+     estructura (cabecera, explicación, buscador, resultados y elegidos),
+     de modo que sus filas quedan alineadas en horizontal. */
   let otherLevel = 'allergies';
   D.settingsHTML = function () {
     return `<section class="shelf dz-panel" id="dietPanel" tabindex="-1" aria-labelledby="dzTitle" data-reveal="up">
@@ -192,23 +202,28 @@
           </div></div>`).join('')}</div>
 
       <div class="dz-two">
-        <div class="dz-col">
-          <h4 class="dz-sub">Otros alimentos</h4>
-          <p class="dz-hint">Si tu alergia o intolerancia no está entre los 14, busca el alimento.</p>
-          <div class="dz-seg" role="group" aria-label="Añadir como">
-            <button type="button" data-dz-lvl="allergies" aria-pressed="true">⛔ Alergia</button>
-            <button type="button" data-dz-lvl="intolerances" aria-pressed="false">⚠ Intolerancia</button>
+        <div class="dz-col" aria-labelledby="dzOtherTitle">
+          <div class="dz-colhead">
+            <h4 class="dz-sub" id="dzOtherTitle">Otros alimentos</h4>
+            <div class="dz-seg" role="group" aria-label="Añadir como">
+              <button type="button" data-dz-lvl="allergies" aria-pressed="true">⛔ Alergia</button>
+              <button type="button" data-dz-lvl="intolerances" aria-pressed="false">⚠ Intolerancia</button>
+            </div>
           </div>
-          <label class="sr-only" for="dzq-other">Buscar alimento</label>
-          <input id="dzq-other" class="input dz-q" type="search" data-dz-q="other" placeholder="＋ Buscar alimento…" autocomplete="off">
+          <p class="dz-hint">Alergias o intolerancias que no están entre los 14 alérgenos.</p>
+          <div><label class="sr-only" for="dzq-other">Buscar alimento</label>
+            <input id="dzq-other" class="input dz-q" type="search" data-dz-q="other" placeholder="＋ Buscar alimento…" autocomplete="off"></div>
           <div class="chips dz-res" data-dz-res="other"></div>
           <div class="chips dz-picked" data-dz-list="other"></div>
         </div>
-        <div class="dz-col">
-          <h4 class="dz-sub">🚫 No me gusta</h4>
-          <p class="dz-hint">Las recetas se pueden hacer, pero te avisamos y el laboratorio no te los propone.</p>
-          <label class="sr-only" for="dzq-no">Buscar ingrediente que no te gusta</label>
-          <input id="dzq-no" class="input dz-q" type="search" data-dz-q="disliked" placeholder="＋ Buscar ingrediente…" autocomplete="off">
+        <div class="dz-col" aria-labelledby="dzNoTitle">
+          <div class="dz-colhead">
+            <h4 class="dz-sub" id="dzNoTitle">No me gusta</h4>
+            <span class="dz-colnote">🚫 Solo aviso</span>
+          </div>
+          <p class="dz-hint">Las recetas se pueden hacer; te avisamos y el laboratorio no te los propone.</p>
+          <div><label class="sr-only" for="dzq-no">Buscar ingrediente que no te gusta</label>
+            <input id="dzq-no" class="input dz-q" type="search" data-dz-q="disliked" placeholder="＋ Buscar ingrediente…" autocomplete="off"></div>
           <div class="chips dz-res" data-dz-res="disliked"></div>
           <div class="chips dz-picked" data-dz-list="disliked"></div>
         </div>
@@ -250,9 +265,10 @@
       tile.classList.toggle('is-al', lvl === 'allergies'); tile.classList.toggle('is-in', lvl === 'intolerances');
       $$('[data-dz-set]', tile).forEach(b => b.setAttribute('aria-pressed', b.dataset.dzSet === lvl));
     });
+    const empty = '<span class="muted dz-empty">Ninguno todavía.</span>';
     const others = [...d.allergies.filter(k => !AL[k]).map(k => ['allergies', k]), ...d.intolerances.filter(k => !AL[k]).map(k => ['intolerances', k])];
-    $('[data-dz-list="other"]', panel).innerHTML = others.map(([kind, k]) => `<button type="button" class="chip dz-sel ${D.KINDS[kind].cls}" data-dz-rm="${esc(k)}" aria-label="Quitar ${esc(Store.ingName(k))}">${D.KINDS[kind].icon} ${esc(Store.ingName(k))} <span class="x" aria-hidden="true">✕</span></button>`).join('');
-    $('[data-dz-list="disliked"]', panel).innerHTML = d.disliked.map(k => `<button type="button" class="chip dz-sel dz-no" data-dz-rm="${esc(k)}" aria-label="Quitar ${esc(Store.ingName(k))}">${esc(Store.ingName(k))} <span class="x" aria-hidden="true">✕</span></button>`).join('');
+    $('[data-dz-list="other"]', panel).innerHTML = others.length ? others.map(([kind, k]) => `<button type="button" class="chip dz-sel ${D.KINDS[kind].cls}" data-dz-rm="${esc(k)}" aria-label="Quitar ${esc(Store.ingName(k))}">${D.KINDS[kind].icon} ${esc(Store.ingName(k))} <span class="x" aria-hidden="true">✕</span></button>`).join('') : empty;
+    $('[data-dz-list="disliked"]', panel).innerHTML = d.disliked.length ? d.disliked.map(k => `<button type="button" class="chip dz-sel dz-no" data-dz-rm="${esc(k)}" aria-label="Quitar ${esc(Store.ingName(k))}">${esc(Store.ingName(k))} <span class="x" aria-hidden="true">✕</span></button>`).join('') : empty;
     $$('[data-dz-lvl]', panel).forEach(b => b.setAttribute('aria-pressed', b.dataset.dzLvl === otherLevel));
     ['other', 'disliked'].forEach(w => renderRes(panel, w, $(`[data-dz-q="${w}"]`, panel).value));
     const n = { a: d.allergies.length, i: d.intolerances.length, n: d.disliked.length };

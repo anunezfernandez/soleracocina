@@ -5,7 +5,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '2.1.0';
+  S.VERSION = '2.1.1';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
