@@ -1,5 +1,16 @@
 # Cambios
 
+## v2.1.1 — Ajustes de alineación y etiquetas más limpias
+
+## Cambiado
+- Ajustes: «Otros alimentos» y «No me gusta» son dos tarjetas gemelas con las filas alineadas. El selector «Alergia / Intolerancia» pasa a la cabecera.
+- Recetas y Mis creaciones: las tarjetas ya no muestran etiquetas de lo que no te gusta (para eso está el filtro). Se mantienen alérgenos, intolerancias y «Revisa etiquetas».
+
+## Corregido
+- Leyenda del laboratorio y de Mi cocina: todas las entradas en la misma línea, centradas y con la misma separación.
+
+# Cambios
+
 ## v2.1.0 — Alérgenos en Ajustes, como en las cartas de los restaurantes
 
 ## Cambiado
