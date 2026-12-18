@@ -1,5 +1,25 @@
 # Cambios
 
+## v2.1.1 — Diálogos propios
+
+Las confirmaciones y avisos ya no usan las ventanas del navegador: ahora son diálogos de Solera, con su misma línea visual.
+
+## Añadido
+- Sistema de diálogos propio con tres tonos (información, aviso y peligro), tema claro y oscuro y versión móvil.
+- Avisos de alergias e intolerancias con los iconos de los alérgenos afectados.
+- Resumen en lista al importar una copia; errores de importación en un diálogo.
+
+## Cambiado
+- Todas las preguntas de la app usan el diálogo propio: taller, ficha de receta (también por encima de la ficha), Mi cocina, lista de la compra y Ajustes.
+
+## Accesibilidad
+- Foco inicial en la opción segura, Tab dentro del diálogo, Escape y clic fuera para cancelar y retorno del foco al cerrar.
+
+## Corregido
+- Plurales en el resumen de importación y al vaciar la lista.
+
+# Cambios
+
 ## v2.1.1 — Ajustes de alineación y etiquetas más limpias
 
 ## Cambiado
