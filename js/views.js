@@ -3,6 +3,7 @@
    Cada vista devuelve { title, html, mount(root) }.
    mount puede devolver una función que se llama cuando cambian los datos.
    La ficha de receta vive en js/recipe.js y las restricciones en js/diet.js.
+   Las preguntas al usuario usan los diálogos propios (js/dialog.js).
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, D = S.Diet;
@@ -23,6 +24,7 @@
   const dots = n => `<span class="dots" aria-label="Dificultad ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   const DIFFS = [[1, 'Fácil'], [2, 'Medio'], [3, 'Difícil']];
   const sunDeco = (hue = 38) => `<div class="deco" aria-hidden="true" style="background:radial-gradient(circle at 35% 30%, hsl(${hue} 90% 78%), hsl(${hue - 10} 80% 55%))"></div>`;
+  const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const favLabel = (on, name) => `${on ? 'Quitar de favoritas' : 'Añadir a favoritas'}: ${name}`;
   V.openRecipe = id => S.RecipeSheet && S.RecipeSheet.open(id);
 
@@ -437,7 +439,7 @@
       </div></section>`,
       mount(root) {
         const drawExplorer = () => {
-          const i = S.ing[ui.explore] || S.ing.ajo;
+          const i = S.ing[ui.explore] || S.ing.ajo || Object.values(S.ing)[0];
           const rs = S.recipes.filter(r => r.ings.some(x => x.id === i.id));
           const pairChip = p => { const m = D.mark(p); return `<button type="button" class="chip ${m.cls}" data-explore="${p}" title="${esc(m.title)}">${m.icon}${esc(N(p))}${m.sr}</button>`; };
           $('#explorer', root).innerHTML = `
@@ -562,14 +564,19 @@
           $('#tcount', root).textContent = `${S.tools.filter(t => st.tools[t[0]]).length}/${S.tools.length}`;
         };
         $('#pq', root).addEventListener('input', U.debounce(e => { ui.kitQ = e.target.value; draw(); }, 120));
-        root.addEventListener('click', e => {
+        root.addEventListener('click', async e => {
           const p = e.target.closest('[data-pantry]'), t = e.target.closest('[data-tool]'), rm = e.target.closest('[data-rm-custom]');
           if (p) Store.set(s => { s.pantry[p.dataset.pantry] = !s.pantry[p.dataset.pantry]; });
           if (t) Store.set(s => { s.tools[t.dataset.tool] = !s.tools[t.dataset.tool]; });
           if (rm) {
             const id = rm.dataset.rmCustom, st = Store.get();
             const used = [st.lab.draft, ...st.creations].filter(d => d && dishIds(d).includes(id)).length;
-            if (used && !confirm(`Este producto aparece en ${used} ${used === 1 ? 'plato' : 'platos'} de Mis creaciones y se quitará de ellos. ¿Eliminarlo?`)) return;
+            if (used) {
+              const ok = await S.Dialog.confirm({ tone: 'danger', icon: '🗑', title: `¿Eliminar «${Store.ingName(id)}»?`,
+                message: `Aparece en ${used} ${used === 1 ? 'plato' : 'platos'} de Mis creaciones y se quitará de ${used === 1 ? 'él' : 'ellos'}.`,
+                ok: 'Eliminar', cancel: 'Cancelar' });
+              if (!ok) return;
+            }
             Store.set(s => {
               s.custom = s.custom.filter(c => c.id !== id); delete s.pantry[id];
               ['allergies', 'intolerances', 'disliked'].forEach(k => { s.diet[k] = s.diet[k].filter(x => x !== id); });
@@ -646,16 +653,13 @@
           if (rm) Store.set(s => { s.list = s.list.filter(x => x.key !== rm.dataset.rm); });
           if (add) Store.addManual(S.ing[add.dataset.addlist].name);
         });
-        $('#addItem', root).addEventListener('submit', e => {
+        $('#addItem', root).addEventListener('submit', async e => {
           e.preventDefault();
-          const v = $('#ni', root).value, known = Store.findByName(v);
-          if (known) {
-            const z = D.ing(known.id);
-            if ((z.level === 'allergy' || z.level === 'intol') && !confirm(`${known.name} — ${D.reason(z)}. ¿Añadirlo a la lista igualmente?`)) return;
-          }
+          const input = $('#ni', root), v = input.value, known = Store.findByName(v);
+          if (known && !(await D.confirmUse(known.id, 'Añadirlo', 'lista'))) return;
           const res = Store.addManual(v);
           if (res === 'exists') S.toast('Ya está en la lista');
-          if (res) $('#ni', root).value = '';
+          if (res) input.value = '';
         });
         $('#copy', root).addEventListener('click', async () => {
           const st = Store.get();
@@ -663,7 +667,12 @@
           try { await navigator.clipboard.writeText(txt || 'Lista vacía'); S.toast('Lista copiada'); } catch (_) { S.toast('No se ha podido copiar'); }
         });
         $('#print', root).addEventListener('click', () => print());
-        $('#empty', root).addEventListener('click', () => { if (Store.get().list.length && confirm('¿Vaciar la lista de la compra?')) Store.set(s => { s.list = []; }); });
+        $('#empty', root).addEventListener('click', async () => {
+          const n = Store.get().list.length; if (!n) return;
+          const ok = await S.Dialog.confirm({ tone: 'danger', icon: '🧺', title: '¿Vaciar la lista de la compra?',
+            message: `${n === 1 ? 'Se quitará el producto' : `Se quitarán los ${n} productos`} de la lista. Tu cocina no cambia.`, ok: 'Vaciar', cancel: 'Cancelar' });
+          if (ok) { Store.set(s => { s.list = []; }); S.toast('Lista vaciada'); }
+        });
         draw();
         return draw;
       }
@@ -703,17 +712,35 @@
         $('#imp', root).addEventListener('change', async e => {
           const f = e.target.files[0]; e.target.value = '';
           if (!f) return;
-          if (f.size > 4e6) { S.toast('El archivo es demasiado grande'); return; }
+          if (f.size > 4e6) { S.Dialog.alert({ tone: 'danger', icon: '📦', title: 'No se ha podido importar', message: 'El archivo es demasiado grande para ser una copia de Solera.' }); return; }
           let parsed;
           try { parsed = Store.parseBackup(await f.text()); }
-          catch (err) { S.toast(err.message || 'El archivo no es una copia válida de Solera'); return; }
+          catch (err) { S.Dialog.alert({ tone: 'danger', icon: '📦', title: 'No se ha podido importar', message: err.message || 'El archivo no es una copia válida de Solera.' }); return; }
           const s = parsed.summary;
           const when = s.exported && !isNaN(s.exported) ? ` del ${s.exported.toLocaleDateString('es-ES')}` : '';
-          const ok = confirm(`Copia de Solera${when}:\n· ${s.pantry} productos en la despensa\n· ${s.list} en la lista de la compra\n· ${s.favs} favoritas\n· ${s.custom} productos propios\n· ${s.creations} creaciones\n· ${s.diet} alergias, intolerancias y descartes\n\nSe sustituirán los datos actuales de este navegador. ¿Continuar?`);
+          const ok = await S.Dialog.confirm({
+            tone: 'warn', icon: '📦', title: `Importar copia${when}`,
+            message: 'Contiene:',
+            items: [
+              pl(s.pantry, 'producto', 'productos') + ' en la despensa', pl(s.list, 'producto', 'productos') + ' en la lista de la compra',
+              pl(s.favs, 'favorita', 'favoritas'), pl(s.custom, 'producto propio', 'productos propios'), pl(s.creations, 'creación', 'creaciones'),
+              pl(s.diet, 'restricción alimentaria', 'restricciones alimentarias')
+            ],
+            note: 'Se sustituirán los datos actuales de este navegador.',
+            ok: 'Importar', cancel: 'Cancelar'
+          });
           if (!ok) return;
           Store.applyBackup(parsed.state); S.App.applyPrefs(); S.toast('Copia importada'); S.App.render();
         });
-        $('#rst', root).addEventListener('click', () => { if (confirm('¿Borrar todos los datos de Solera, incluidas tus creaciones y restricciones?')) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); } });
+        $('#rst', root).addEventListener('click', async () => {
+          const ok = await S.Dialog.confirm({
+            tone: 'danger', icon: '🧹', title: '¿Borrar todos los datos?',
+            message: 'Se borrarán despensa, lista de la compra, favoritas, Mis creaciones y restricciones de este navegador.',
+            note: 'Si quieres conservarlos, exporta antes una copia de seguridad.',
+            ok: 'Borrar todo', cancel: 'Cancelar'
+          });
+          if (ok) { Store.reset(); S.App.applyPrefs(); S.toast('Datos restablecidos'); S.App.render(); }
+        });
         D.mountSettings(root);
         if (location.hash.split('/')[2] === 'restricciones') setTimeout(() => {
           const p = $('#dietPanel', root); p.classList.add('in');

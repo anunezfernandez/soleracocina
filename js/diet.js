@@ -19,6 +19,9 @@
    En las tarjetas de receta solo se muestran alérgenos y etiquetas que
    revisar: lo que no te gusta se gestiona con el filtro «Ocultar las que
    llevan algo que no me gusta» y se avisa dentro de la ficha.
+
+   Las confirmaciones usan los diálogos propios de Solera (js/dialog.js),
+   con los iconos de los alérgenos afectados.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store;
@@ -147,15 +150,53 @@
     if (dz.status === 'intol') return `<span class="pill dz-pill dz-in" title="No apta por tus intolerancias">⚠ ${esc(U.listY(dz.intolNames))}</span>`;
     return '';
   };
-  /* Etiquetas de tarjeta: solo lo relacionado con alergias e intolerancias.
-     Lo que no te gusta no se etiqueta (satura las tarjetas): para eso está
-     el filtro «Ocultar las que llevan algo que no me gusta». */
+  /* Etiquetas de tarjeta: solo lo relacionado con alergias e intolerancias. */
   D.tags = function (dz, max = 2) {
     const out = [];
     if (dz.check.length) out.push(`<span class="chip tag dz-chk" title="${esc(dz.check.map(z => Store.ingName(z.id) + ': ' + D.reason(z)).join(' · '))}">🔎 Revisa etiquetas</span>`);
     const off = dz.optOff.filter(z => z.level === 'allergy' || z.level === 'intol');
     if (off.length) out.push(`<span class="chip tag dz-off" title="Opcionales quitados por tus alergias o intolerancias">Sin ${esc(U.listY(off.map(z => low(Store.ingName(z.id)))))}</span>`);
     return out.slice(0, max).join('');
+  };
+
+  /* ---------- Confirmaciones con los diálogos de Solera ---------- */
+  const A_ART = { gluten: 'al gluten', crustaceos: 'a los crustáceos', huevo: 'al huevo', pescado: 'al pescado', cacahuete: 'al cacahuete', soja: 'a la soja',
+    leche: 'a los lácteos', frutos_cascara: 'a los frutos de cáscara', apio: 'al apio', mostaza: 'a la mostaza', sesamo: 'al sésamo',
+    sulfitos: 'a los sulfitos', altramuces: 'a los altramuces', moluscos: 'a los moluscos' };
+  const iconsFor = keys => keys.filter(k => AL[k]).slice(0, 4).map(k => D.icon(k)).join('');
+
+  /* Antes de usar un ingrediente con alergia o intolerancia.
+     ctx: 'plato' (taller), 'receta' (ficha) o 'lista' (lista de la compra).
+     Devuelve una promesa: true si se puede continuar. */
+  D.confirmUse = function (id, action = 'Añadirlo', ctx = 'receta') {
+    const z = D.ing(id);
+    if (z.level !== 'allergy' && z.level !== 'intol') return Promise.resolve(true);
+    const al = z.level === 'allergy', keys = al ? z.allergy : z.intol, kind = al ? 'allergies' : 'intolerances';
+    const named = keys.filter(k => AL[k]).map(k => low(D.keyName(k, kind)));
+    const name = Store.ingName(id);
+    /* «Pasta seca lleva gluten». Si el nombre ya dice el alérgeno («Huevos lleva
+       huevo»), se usa «Tienes alergia al huevo». */
+    const redundant = keys.length === 1 && AL[keys[0]] && U.norm(name).includes(U.norm(D.keyName(keys[0], kind)).replace(/s$/, ''));
+    const title = redundant ? `Tienes ${al ? 'alergia' : 'intolerancia'} ${A_ART[keys[0]] && !(keys[0] === 'leche' && !al) ? A_ART[keys[0]] : 'a ' + low(D.keyName(keys[0], kind))}`
+      : named.length ? `${name} lleva ${U.listY(named)}` : `${name} está en tus ${al ? 'alergias' : 'intolerancias'}`;
+    const after = ctx === 'lista' ? '¿Lo añades a la lista de la compra?'
+      : `Si lo usas, ${ctx === 'plato' ? 'el plato dejará de ser apto' : 'la receta dejará de ser apta'} para ti.`;
+    return S.Dialog.confirm({
+      tone: al ? 'danger' : 'warn', iconHTML: iconsFor(keys) || (al ? '⛔' : '⚠'), title,
+      message: `Lo tienes marcado como ${al ? 'alergia' : 'intolerancia'}. ${after}`,
+      ok: `${action} igualmente`, cancel: 'No, mejor no'
+    });
+  };
+
+  /* Antes de añadir a la lista lo de una receta o plato no apto */
+  D.confirmNotApt = function (dz, what = 'receta') {
+    const keys = [...new Set(dz.ess.flatMap(z => [...z.allergy, ...z.intol]))];
+    return S.Dialog.confirm({
+      tone: dz.status === 'allergy' ? 'danger' : 'warn', iconHTML: iconsFor(keys) || '⛔',
+      title: what === 'plato' ? 'Este plato no es apto para ti' : 'Esta receta no es apta para ti',
+      message: `Lleva ${U.listY([...dz.allergyNames, ...dz.intolNames])}. ¿Añadir sus ingredientes a la lista de la compra igualmente?`,
+      ok: 'Añadir igualmente', cancel: 'Cancelar'
+    });
   };
 
   /* ---------- Cambios ---------- */
@@ -179,9 +220,8 @@
   };
 
   /* ---------- Sección de Ajustes ----------
-     «Otros alimentos» y «No me gusta» son dos tarjetas con la misma
-     estructura (cabecera, explicación, buscador, resultados y elegidos),
-     de modo que sus filas quedan alineadas en horizontal. */
+     «Otros alimentos» y «No me gusta» son dos tarjetas gemelas con la misma
+     estructura, de modo que sus filas quedan alineadas en horizontal. */
   let otherLevel = 'allergies';
   D.settingsHTML = function () {
     return `<section class="shelf dz-panel" id="dietPanel" tabindex="-1" aria-labelledby="dzTitle" data-reveal="up">
@@ -250,7 +290,6 @@
     const taken = new Set(which === 'other' ? [...d.allergies, ...d.intolerances] : d.disliked);
     const list = searchIngs(q, taken);
     box.innerHTML = list.length ? list.map(i => {
-      // Un alimento de los 14 se marca en su alérgeno (gambas → crustáceos)
       const al = which === 'other' && S.ing[i.id] ? S.ing[i.id].al : [];
       const hint = al.length ? ` → ${al.map(k => AL[k]).join(', ')}` : '';
       return `<button type="button" class="chip" data-dz-add="${which}" data-key="${esc(i.id)}">＋ ${esc(i.name)}<small class="dz-to">${esc(hint)}</small></button>`;
@@ -278,8 +317,13 @@
   };
   D.mountSettings = function (root) {
     const panel = $('#dietPanel', root); if (!panel) return;
-    panel.addEventListener('click', e => {
-      if (e.target.closest('[data-dz-clear]')) { if (confirm('¿Quitar todas tus alergias, intolerancias y descartes?')) { D.clear(); S.toast('Restricciones borradas'); } return; }
+    panel.addEventListener('click', async e => {
+      if (e.target.closest('[data-dz-clear]')) {
+        const ok = await S.Dialog.confirm({ tone: 'danger', icon: '🧹', title: '¿Quitar todas tus restricciones?',
+          message: 'Se borrarán tus alergias, intolerancias y lo que no te gusta. Las recetas volverán a mostrarse todas.', ok: 'Quitar todo' });
+        if (ok) { D.clear(); S.toast('Restricciones borradas'); }
+        return;
+      }
       const set = e.target.closest('[data-dz-set]');
       if (set) {
         const k = set.dataset.key, kind = set.dataset.dzSet, on = set.getAttribute('aria-pressed') !== 'true';

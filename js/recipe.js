@@ -8,6 +8,8 @@
    calcula siempre desde el original (derive).
    Qué NO es una modificación: cambiar raciones y marcar o desmarcar un
    opcional. Un opcional que choca con tus restricciones se desmarca solo.
+   Todas las preguntas usan los diálogos propios de Solera (js/dialog.js),
+   que se muestran por encima de la ficha.
    ========================================================== */
 (function () {
   const S = window.SOLERA, U = S.U, { $, $$, esc } = U, Store = S.Store, Rel = S.Rel, D = S.Diet;
@@ -139,9 +141,9 @@
     return v;
   }
 
-  function toList() {
+  async function toList() {
     const d0 = derive(), dz = D.recipe({ ings: d0.ings }, ctx.on);
-    if (!dz.apt && !confirm(`Esta receta no es apta para ti (${U.listY([...dz.allergyNames, ...dz.intolNames])}). ¿Añadir sus ingredientes a la lista igualmente?`)) return;
+    if (!dz.apt && !(await D.confirmNotApt(dz, 'receta'))) return;
     if (isDirty() && !save()) return;
     const d = derive(), k = scale();
     const items = Store.toBuy({ ings: d.ings }, ctx.on).map(i => ({ id: i.id, qty: i.qty * k, unit: i.unit }));
@@ -188,7 +190,6 @@
       <div><b>${o.rest >= 60 ? Math.round(o.rest / 60) + ' h' : o.rest}</b><small>${o.rest >= 60 ? 'reposo' : 'min reposo'}</small></div>${diffHTML()}`;
   }
 
-  /* Aviso personal: no apta, descartes, opcionales desmarcados y etiquetas que revisar */
   function dietHTML(d) {
     const dz = D.recipe({ ings: d.ings }, ctx.on);
     const fromOf = id => (d.ings.find(i => i.id === id) || {}).from || id;
@@ -212,7 +213,6 @@
     return out.join('');
   }
 
-  /* Alérgenos de la receta tal como está, con iconos como en una carta */
   function algHTML(d) {
     const a = Rel.recipeAllergens({ ings: d.ings.map(i => ({ ...i, on: isOn(i.id) })) });
     const diet = Store.get().diet, mine = k => diet.allergies.includes(k) || diet.intolerances.includes(k);
@@ -382,8 +382,19 @@
     ctx.wasDirty = isDirty();
   }
 
-  const confirmLeave = () => !isDirty() || confirm('Tienes cambios sin guardar en tu versión. ¿Salir y descartarlos?');
-  function close() { if (confirmLeave()) { ctx.forceClose = true; dlg().close(); } }
+  /* ---------- Salir con cambios sin guardar ---------- */
+  const confirmLeave = () => !isDirty() ? Promise.resolve(true) : S.Dialog.confirm({
+    tone: 'warn', icon: '✎', title: '¿Salir sin guardar?',
+    message: `Tienes cambios en ${ctx.creation ? 'tu versión' : 'esta receta'} que no se han guardado. Si sales, se perderán.`,
+    ok: 'Salir sin guardar', cancel: 'Seguir editando'
+  });
+  let closing = false;
+  async function close() {
+    if (closing) return;
+    closing = true;
+    try { if (await confirmLeave()) { ctx.forceClose = true; dlg().close(); } }
+    finally { closing = false; }
+  }
   function focusStep(n) { const all = $$('[data-r=steptxt]', dlg()); const t = all[Math.min(n, all.length - 1)]; t && t.focus(); }
   function removeIng(id, added) {
     if (added) { ctx.ops.added = ctx.ops.added.filter(x => x.id !== id); delete ctx.ops.qtyEdit[id]; }
@@ -394,20 +405,23 @@
     }
     changed();
   }
-  const warnAdd = (id, verb) => {
-    const z = D.ing(id);
-    return !(z.level === 'allergy' || z.level === 'intol') || confirm(`${N(id)} — ${D.reason(z)}. ¿${verb} igualmente?`);
-  };
+  const warnAdd = (id, verb) => D.confirmUse(id, verb, 'receta');
 
-  function onClick(e) {
+  async function onClick(e) {
     const box = dlg();
     if (e.target === box) { close(); return; }
     const b = e.target.closest('[data-r]');
     if (b && box.contains(b)) {
       const a = b.dataset.r, id = b.dataset.id;
       if (a === 'close') return close();
-      if (a === 'leave') { if (!confirmLeave()) { e.preventDefault(); return; } ctx.forceClose = true; box.close(); return; }
-      if (a === 'base') { if (!confirmLeave()) return; open(ctx.base.id); return; }
+      if (a === 'leave') {
+        if (!isDirty()) { ctx.forceClose = true; box.close(); return; }
+        e.preventDefault();
+        if (!(await confirmLeave())) return;
+        ctx.forceClose = true; box.close(); location.hash = b.getAttribute('href');
+        return;
+      }
+      if (a === 'base') { if (!(await confirmLeave())) return; open(ctx.base.id); return; }
       if (a === 'serves') { ctx.serves = Math.min(20, Math.max(1, ctx.serves + +b.dataset.d)); renderIngs(); renderActions(); return; }
       if (a === 'edit') { ctx.edit = !ctx.edit; ctx.addQ = ''; renderIngs(); renderSteps(); return; }
       if (a === 'diff') {
@@ -424,8 +438,9 @@
         return;
       }
       if (a === 'sub') {
-        if (!warnAdd(b.dataset.to, 'Usarlo')) return;
-        ctx.ops.subs[id] = b.dataset.to; delete ctx.ops.qtyEdit[b.dataset.to]; ctx.openSub = ''; changed(); return;
+        const to = b.dataset.to;
+        if (!(await warnAdd(to, 'Usarlo'))) return;
+        ctx.ops.subs[id] = to; delete ctx.ops.qtyEdit[to]; ctx.openSub = ''; changed(); return;
       }
       if (a === 'revert') { const to = ctx.ops.subs[id]; delete ctx.ops.subs[id]; delete ctx.ops.qtyEdit[to]; ctx.openSub = ''; changed(); return; }
       if (a === 'remove') return removeIng(id, false);
@@ -433,7 +448,8 @@
       if (a === 'restore') { ctx.ops.removed = ctx.ops.removed.filter(x => x !== id); changed(); return; }
       if (a === 'unadd') { ctx.ops.added = ctx.ops.added.filter(x => x.id !== id); delete ctx.ops.qtyEdit[id]; changed(false); return; }
       if (a === 'add') {
-        if (!warnAdd(id, 'Añadirlo')) return;
+        if (!(await warnAdd(id, 'Añadirlo'))) return;
+        if (derive().ings.some(x => x.id === id)) return;
         const p = S.labPortions[id];
         ctx.ops.added.push({ id, qty: p ? p[0] * ctx.orig.serves : 0, unit: p ? p[1] : '', opt: false });
         ctx.addQ = ''; changed(false); const f = $('#rvAdd', box); f && f.focus(); return;
@@ -456,7 +472,12 @@
       }
       if (a === 'restoresteps') { ctx.ops.removedSteps = []; changed(); return; }
       if (a === 'save') return save();
-      if (a === 'discard') { if (!confirm('¿Descartar los cambios?')) return; ctx.ops = newOps(); ctx.name = ctx.orig.name; ctx.edit = false; ctx.openSub = ''; renderAll(); return; }
+      if (a === 'discard') {
+        const ok = await S.Dialog.confirm({ tone: 'warn', icon: '↺', title: '¿Descartar los cambios?',
+          message: 'La receta volverá a estar como antes de editarla.', ok: 'Descartar', cancel: 'Seguir editando' });
+        if (!ok) return;
+        ctx.ops = newOps(); ctx.name = ctx.orig.name; ctx.edit = false; ctx.openSub = ''; renderAll(); return;
+      }
       if (a === 'list') return toList();
       if (a === 'done') { Store.set(s => { s.done[ctx.base.id] = !s.done[ctx.base.id]; }); return; }
     }
@@ -475,12 +496,20 @@
     const li = e.target.closest('.steps li[data-step]');
     if (li && !e.target.closest('.timer')) li.classList.toggle('done');
   }
-  function onChange(e) {
+  async function onChange(e) {
     const t = e.target, r = t.dataset.r;
     if (r === 'on') {
-      if (t.checked && !warnAdd(t.dataset.id, 'Usarlo')) { t.checked = false; return; }
-      ctx.on[t.dataset.id] = t.checked;
-      if (ctx.creation) Store.set(s => { const c = s.creations.find(x => x.id === ctx.creation.id); const i = c && c.ings.find(x => x.id === t.dataset.id); if (i) i.on = t.checked; }, true);
+      const id = t.dataset.id;
+      if (t.checked) {
+        const z = D.ing(id);
+        if (z.level === 'allergy' || z.level === 'intol') {
+          t.checked = false;                              // se marca solo si se confirma
+          if (!(await warnAdd(id, 'Usarlo'))) return;
+          t.checked = true;
+        }
+      }
+      ctx.on[id] = t.checked;
+      if (ctx.creation) Store.set(s => { const c = s.creations.find(x => x.id === ctx.creation.id); const i = c && c.ings.find(x => x.id === id); if (i) i.on = t.checked; }, true);
       renderIngs(); renderActions(); return;
     }
     if (r === 'qty') {
@@ -530,7 +559,8 @@
       box.addEventListener('change', e => { if (ctx) onChange(e); });
       box.addEventListener('input', e => { if (ctx) onInput(e); });
       box.addEventListener('keydown', e => { if (ctx) onKey(e); });
-      box.addEventListener('cancel', e => { if (ctx && !confirmLeave()) e.preventDefault(); else if (ctx) ctx.forceClose = true; });
+      /* Escape: si hay cambios, la ficha no se cierra hasta confirmar */
+      box.addEventListener('cancel', e => { if (ctx && isDirty()) { e.preventDefault(); close(); } else if (ctx) ctx.forceClose = true; });
       box.addEventListener('close', () => { clearTimers(); box._sync = null; document.body.classList.remove('locked'); });
       box._rvBound = true;
     }

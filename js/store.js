@@ -5,7 +5,7 @@
    ========================================================== */
 (function () {
   const S = window.SOLERA;
-  S.VERSION = '2.1.1';
+  S.VERSION = '2.2.0';
 
   /* ---------- Utilidades ---------- */
   const PLURAL = { diente: 'dientes', lomo: 'lomos', lata: 'latas', rebanada: 'rebanadas', barra: 'barras', rama: 'ramas', piel: 'pieles', manojo: 'manojos', cabeza: 'cabezas', maceta: 'macetas' };
@@ -255,10 +255,9 @@
       });
     }
 
-    /* Restricciones. Desde v2.1.0, una alergia o intolerancia a un ingrediente
-       que pertenece a uno de los 14 alérgenos se convierte en ese alérgeno
-       (gambas → crustáceos, queso → lácteos), como en las cartas.
-       Una clave solo vive en un nivel (gana la alergia). */
+    /* Restricciones. Una alergia o intolerancia a un ingrediente que pertenece
+       a uno de los 14 alérgenos se convierte en ese alérgeno (gambas →
+       crustáceos, queso → lácteos). Una clave solo vive en un nivel. */
     if (isObj(raw.diet)) {
       const alKeys = new Set(Object.keys(S.allergens));
       const toKeys = v => (Array.isArray(v) ? v : []).flatMap(x => {

@@ -5,7 +5,7 @@
      1. Producto · 2. Asociar · 3. Técnica y concepto · 4. Ficha
    Restricciones: el taller nunca PROPONE ingredientes con alergia,
    intolerancia o descarte. Si los añades tú, se marcan y, en alergias e
-   intolerancias, se pide confirmación.
+   intolerancias, se pide confirmación con un diálogo de Solera.
    Mis creaciones: kind 'lab' (taller) y kind 'recipe' (versiones).
    ========================================================== */
 (function () {
@@ -28,6 +28,7 @@
   const pick = (arr, seed = 0) => arr.length ? arr[Math.abs(seed) % arr.length] : null;
   const custom = id => Store.get().custom.find(c => c.id === id);
   const blocked = id => D.ing(id).block;
+  const unsavedDraft = () => { const d = draft(); return !!(d && d.items.length && !(d.id && Store.get().creations.some(c => c.id === d.id))); };
 
   function slotOf(id) {
     const i = S.ing[id];
@@ -51,17 +52,18 @@
     }, true);
     L.offsets = {}; L.addSlot = ''; L.editSteps = false;
   }
-  function okToAdd(id) {
+  /* Confirmación propia (diálogo de Solera) al añadir algo con alergia o intolerancia */
+  async function okToAdd(id) {
     const z = D.ing(id);
-    if (z.level === 'allergy' || z.level === 'intol') return confirm(`${N(id)} — ${D.reason(z)}. ¿Añadirlo igualmente?`);
     if (z.level === 'dislike') S.toast(`${N(id)} está en «No me gusta»`);
-    return true;
+    return D.confirmUse(id, 'Añadirlo', 'plato');
   }
-  function addItem(id, slot) {
-    const d = draft(); if (!d || !Store.knownIng(id)) return;
-    if (d.items.some(i => i.id === id)) { S.toast(`${N(id)} ya está en el plato`); return; }
-    if (!okToAdd(id)) return;
-    update(x => { x.items.push({ id, slot: slot || slotOf(id) }); });
+  async function addItem(id, slot) {
+    const d = draft(); if (!d || !Store.knownIng(id)) return false;
+    if (d.items.some(i => i.id === id)) { S.toast(`${N(id)} ya está en el plato`); return false; }
+    if (!(await okToAdd(id))) return false;
+    update(x => { if (!x.items.some(i => i.id === id)) x.items.push({ id, slot: slot || slotOf(id) }); });
+    return true;
   }
   function removeItem(id) {
     update(x => { x.items = x.items.filter(i => i.id !== id); delete x.tech[id]; });
@@ -456,14 +458,20 @@
     if (fkey) { const el = creationsBox.querySelector(fkey); el && !el.disabled && el.focus({ preventScroll: true }); }
   }
 
-  function startWith(id) {
+  /* ---------- Acciones (las que preguntan, con los diálogos de Solera) ---------- */
+  const askDiscardDraft = () => S.Dialog.confirm({
+    tone: 'warn', icon: '🍳', title: '¿Empezar un plato nuevo?',
+    message: 'El plato que tienes en el taller no está guardado y se perderá.',
+    ok: 'Empezar de nuevo', cancel: 'Seguir con este'
+  });
+
+  async function startWith(id) {
     if (!Store.knownIng(id)) return;
-    if (!draft()) { if (!okToAdd(id)) return; newDraft(id); go(2); return; }
-    addItem(id); go(2);
+    if (!draft()) { if (!(await okToAdd(id))) return; newDraft(id); go(2); return; }
+    if (await addItem(id)) go(2);
   }
-  function surprise() {
-    const d = draft();
-    if (d && !d.id && d.items.length && !confirm('¿Empezar un plato nuevo? El plato en curso no está guardado.')) return;
+  async function surprise() {
+    if (draft() && !draft().id && unsavedDraft() && !(await askDiscardDraft())) return;
     const pantry = Math.random() < .5, role = Math.random() < .6 ? 'proteina' : 'verdura';
     let pool = Object.values(S.ing).filter(i => i.roles.includes(role) && i.group !== 'fiambre' && i.group !== 'conserva_pescado' && !blocked(i.id));
     if (!pool.length) pool = Object.values(S.ing).filter(i => i.roles.some(r => MAIN_SLOTS.includes(r)) && !blocked(i.id));
@@ -472,9 +480,8 @@
     const x = pool[Math.floor(Math.random() * pool.length)];
     newDraft(x.id); S.toast(`Empezamos con ${short(x.id)}`); go(2);
   }
-  function startNew() {
-    const d = draft();
-    if (d && !(d.id && Store.get().creations.some(c => c.id === d.id)) && !confirm('¿Empezar un plato nuevo? El plato en curso no está guardado.')) return;
+  async function startNew() {
+    if (unsavedDraft() && !(await askDiscardDraft())) return;
     Store.set(s => { s.lab.draft = null; }, true);
     L.q = ''; L.offsets = {}; go(1);
   }
@@ -493,24 +500,24 @@
     S.toast(isNew ? 'Guardado en Mis creaciones' : 'Cambios guardados');
     render(); renderCreations();
   }
-  function toList(d, name) {
+  async function toList(d, name) {
     if (!d) return;
     const dz = D.recipe(d);
-    if (!dz.apt && !confirm(`Este plato no es apto para ti (${listY([...dz.allergyNames, ...dz.intolNames])}). ¿Añadir sus ingredientes a la lista igualmente?`)) return;
+    if (!dz.apt && !(await D.confirmNotApt(dz, 'plato'))) return;
     const miss = creationToBuy(d);
     if (!miss.length) { S.toast('Tienes todo lo necesario'); return; }
     const n = Store.addToList(miss, name || dishName(d));
     S.toast(`${n} ${n === 1 ? 'producto añadido' : 'productos añadidos'} a la lista`);
   }
 
-  function onClick(e) {
+  async function onClick(e) {
     const b = e.target.closest('[data-l]'); if (!b || !taller.contains(b) || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
     const a = b.dataset.l, id = b.dataset.id;
     if (a === 'go') go(+b.dataset.stage);
-    else if (a === 'start') startWith(id);
-    else if (a === 'surprise') surprise();
-    else if (a === 'new') startNew();
-    else if (a === 'add') { addItem(id, b.dataset.slot); if (L.addSlot) { L.addQ = ''; render(); } }
+    else if (a === 'start') await startWith(id);
+    else if (a === 'surprise') await surprise();
+    else if (a === 'new') await startNew();
+    else if (a === 'add') { const ok = await addItem(id, b.dataset.slot); if (ok && L.addSlot) { L.addQ = ''; render(); } }
     else if (a === 'remove') removeItem(id);
     else if (a === 'more') { L.offsets[b.dataset.slot] = (L.offsets[b.dataset.slot] || 0) + 1; render(); }
     else if (a === 'free') { L.addSlot = L.addSlot === b.dataset.slot ? '' : b.dataset.slot; L.addQ = ''; render(); const f = $('#fq', taller); f && f.focus({ preventScroll: true }); }
@@ -526,7 +533,7 @@
     else if (a === 'reroll') update(x => { x.cdata.seed = (x.cdata.seed || 0) + 1; });
     else if (a === 'cact') {
       const act = proposal(draft()).actions[+b.dataset.i]; if (!act) return;
-      if (act.act === 'add') addItem(act.id, act.slot);
+      if (act.act === 'add') await addItem(act.id, act.slot);
       else if (act.act === 'tech') { update(x => { x.tech[act.id] = act.tech; }); S.toast('Técnica aplicada'); }
       else if (act.act === 'kit') { update(x => act.ids.forEach(i => { if (!x.items.some(y => y.id === i)) x.items.push({ id: i, slot: slotOf(i) }); })); S.toast(`${act.ids.length} aromas añadidos`); }
       else if (act.act === 'drop') { update(x => { x.items = x.items.filter(i => !act.ids.includes(i.id)); act.ids.forEach(i => delete x.tech[i]); }); S.toast('Plato simplificado'); }
@@ -540,7 +547,7 @@
     else if (a === 'resetsteps') { L.editSteps = false; update(x => { x.steps = null; }); }
     else if (a === 'rate') { const n = +b.dataset.n; update(x => { x.rating = x.rating === n ? n - 1 : n; }); }
     else if (a === 'save') save();
-    else if (a === 'list') toList(draft());
+    else if (a === 'list') await toList(draft());
   }
   function onInput(e) {
     const t = e.target;
@@ -564,21 +571,27 @@
     }
     if (e.key === 'Escape' && e.target.id === 'fq') { L.addSlot = ''; render(); }
   }
-  function onCreation(e) {
+  async function onCreation(e) {
     const b = e.target.closest('[data-c]'); if (!b) return;
     const c = Store.get().creations.find(x => x.id === b.dataset.id); if (!c) return;
     const a = b.dataset.c;
-    if (a === 'list') toList(c, c.name);
+    if (a === 'list') await toList(c, c.name);
     else if (a === 'base') S.RecipeSheet.open(c.base);
     else if (a === 'del') {
-      if (!confirm(`¿Borrar «${c.name}» de Mis creaciones?`)) return;
+      const ok = await S.Dialog.confirm({ tone: 'danger', icon: '🗑', title: `¿Borrar «${c.name}»?`,
+        message: 'Se quitará de Mis creaciones. No se puede deshacer.', ok: 'Borrar', cancel: 'Cancelar' });
+      if (!ok) return;
       Store.set(s => { s.creations = s.creations.filter(x => x.id !== c.id); }, true);
       S.toast('Plato borrado'); renderCreations(); render();
     } else if (isVariant(c)) {
       S.RecipeSheet.open(c);
     } else {
       const d = draft();
-      if (d && d.id !== c.id && !(d.id && Store.get().creations.some(x => x.id === d.id)) && d.items.length && !confirm('¿Editar este plato? El plato en curso no está guardado.')) return;
+      if (d && d.id !== c.id && unsavedDraft()) {
+        const ok = await S.Dialog.confirm({ tone: 'warn', icon: '✎', title: '¿Editar este plato?',
+          message: 'El plato que tienes en el taller no está guardado y se sustituirá por este.', ok: 'Editar este', cancel: 'Seguir con el mío' });
+        if (!ok) return;
+      }
       Store.set(s => { s.lab.draft = JSON.parse(JSON.stringify(c)); }, true);
       L.offsets = {}; L.editSteps = false; go(4);
     }
@@ -603,7 +616,7 @@
       if (a && taller && taller.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) { renderCreations(); return; }
       render(); renderCreations();
     },
-    addFromExplorer(id) { startWith(id); },
+    addFromExplorer(id) { return startWith(id); },
     generateSteps, autoName, suggestions, proposal, portion
   };
 })();
